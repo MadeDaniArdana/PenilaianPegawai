@@ -2,6 +2,10 @@
 
 Penilaian tenaga kependidikan per semester. Dokumen desain ada di `Document Pendukung/`.
 
+- [Panduan pengguna](docs/Panduan%20Pengguna.md)
+- [Operasional: pemasangan, backup, pemulihan](docs/Operasional.md)
+- [Daftar uji penerimaan](docs/UAT.md)
+
 ## Menjalankan
 
 1. Salin `.env.example` menjadi `.env` dan isi semua nilainya.

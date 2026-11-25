@@ -1,0 +1,45 @@
+# Panduan Pengguna: Penilaian Kinerja Pegawai UTI
+
+## Masuk pertama kali
+
+1. Buka tautan sistem dari Kepegawaian, isi email dan kata sandi awal.
+2. Buat kata sandi baru (minimal 10 karakter).
+3. Lupa kata sandi: hubungi Kepegawaian.
+
+## Untuk Pegawai
+
+**Menambah data.** Buka **Rekam Jejak Saya**, pilih tab (Pendidikan, Pelatihan dan Sertifikasi, Prestasi, Organisasi), klik **Tambah**.
+
+- **Simpan Draf**: belum dikirim, boleh belum ada bukti.
+- **Kirim untuk Validasi**: diperiksa Kepegawaian.
+- Bukti: maksimal 5 MB, berupa PDF, foto, atau dokumen. Bukti wajib, kecuali ijazah pada Pendidikan.
+- Tanggal ditulis dd/mm/yyyy, contoh 12/03/2026.
+
+**Status**
+
+| Status | Artinya | Yang bisa Anda lakukan |
+| --- | --- | --- |
+| Draf | Belum dikirim | Ubah, kirim, hapus |
+| Menunggu | Sedang diperiksa | Ubah |
+| Ditolak | Ada alasan dari Kepegawaian | Klik **Perbaiki**, lalu kirim ulang |
+| Diterima | Masuk penilaian dan terkunci | Hubungi Kepegawaian bila ada kesalahan |
+
+**Nilai.** Menu **Nilai Saya** menampilkan nilai per periode. Hanya data berstatus Diterima yang dihitung. Total muncul setelah nilai kinerja diinput.
+
+## Untuk Kepegawaian
+
+**Awal semester**
+1. **Periode**: tambah, lalu aktifkan.
+2. **Skor dan Bobot**: periksa bobot, plafon, dan skor.
+3. **Data Pegawai > Impor Excel**: unduh templat, isi, unggah, periksa pratinjau, simpan. Unduh daftar kata sandi awal saat itu juga; tidak bisa diunduh lagi.
+
+**Sepanjang semester**
+- **Validasi**: pilih item, periksa data dan bukti, lalu **Terima** atau **Tolak** (alasan wajib).
+- **Data Pelatihan / Pendidikan / Prestasi / Organisasi**: menambah untuk satu atau banyak pegawai (**Simpan & Terima** bila sudah diperiksa), mengubah data yang sudah Diterima, atau menghapus.
+- Pegawai Nonaktif atau Resign: ubah status di Data Pegawai. Akunnya otomatis dinonaktifkan.
+
+**Akhir semester**
+1. **Kinerja**: isi Ketercapaian Progja dan Kuesioner (0-100) tiap pegawai aktif, simpan per baris.
+2. **Penilaian** dan **Talent Pool**: tinjau hasilnya.
+3. **Penilaian > Tutup Periode**. Ditolak bila masih ada pegawai aktif tanpa nilai kinerja. **Penutupan tidak dapat dibatalkan.**
+4. **Laporan**: pilih jenis, atur filter, unduh PDF atau Excel.

@@ -53,15 +53,18 @@ export function buatPdf(l: Laporan): Promise<Buffer> {
         <Text style={{ marginBottom: 8 }}>Filter: {l.filter}</Text>
 
         <Baris kepala isi={l.kolom.map((c) => c.label)} />
-        {l.baris.map((b, i) => (
+        {l.baris.slice(0, -1).map((b, i) => (
           <Baris key={i} isi={b} />
         ))}
-        {l.baris.length === 0 && <Text style={s.sel}>Tidak ada data untuk filter ini.</Text>}
 
-        <View style={s.ttd} wrap={false}>
-          <Text>Mengetahui,</Text>
-          <Text>Ka. Kepegawaian</Text>
-          <Text style={{ marginTop: 44 }}>{k.kepala || "(.............................................)"}</Text>
+        {/* Baris terakhir ikut tanda tangan, agar tidak ada halaman berisi judul kolom saja. */}
+        <View wrap={false}>
+          {l.baris.length ? <Baris isi={l.baris[l.baris.length - 1]} /> : <Text style={s.sel}>Tidak ada data untuk filter ini.</Text>}
+          <View style={s.ttd}>
+            <Text>Mengetahui,</Text>
+            <Text>Ka. Kepegawaian</Text>
+            <Text style={{ marginTop: 44 }}>{k.kepala || "(.............................................)"}</Text>
+          </View>
         </View>
         <Text style={s.nomor} fixed render={({ pageNumber, totalPages }) => `Halaman ${pageNumber} dari ${totalPages}`} />
       </Page>
