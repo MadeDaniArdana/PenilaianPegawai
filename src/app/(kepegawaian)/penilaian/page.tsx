@@ -1,3 +1,4 @@
+import { TombolEkspor } from "@/components/tombol-ekspor";
 import { PilihPeriode } from "@/components/pilih-periode";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/rbac";
@@ -16,6 +17,7 @@ export default async function Penilaian({ searchParams }: { searchParams: Promis
     <>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-2xl font-semibold tracking-tight">Penilaian</h1>
+        <TombolEkspor jenis="penilaian" query={`periode=${periode.id}`} />
         {!periode.ditutup && (
           <TombolPenilaian periodeId={periode.id} nama={nama.replace(" (aktif)", "")} jumlah={rows.length} aktif={periode.aktif} />
         )}

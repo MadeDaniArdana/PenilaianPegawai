@@ -1,3 +1,4 @@
+import { TombolEkspor } from "@/components/tombol-ekspor";
 import { Medal } from "lucide-react";
 import { Batang } from "@/components/batang";
 import { selectClass } from "@/components/field";
@@ -26,7 +27,10 @@ export default async function Peringkat({
 
   return (
     <>
-      <h1 className="mb-3 text-2xl font-semibold tracking-tight">Peringkat Pegawai</h1>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <h1 className="mr-auto text-2xl font-semibold tracking-tight">Peringkat Pegawai</h1>
+        <TombolEkspor jenis="peringkat" query={`periode=${periode.id}&unit=${unitDipilih?.id ?? ""}&urut=${urut}`} />
+      </div>
       <PilihPeriode action="/peringkat" pilihan={pilihan} nilai={periode.id}>
         <select name="unit" aria-label="Unit Kerja" defaultValue={unitDipilih?.id ?? ""} className={`${selectClass} max-w-64`}>
           <option value="">Semua Unit Kerja</option>

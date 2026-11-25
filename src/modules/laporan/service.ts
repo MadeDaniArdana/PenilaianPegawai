@@ -3,11 +3,15 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { formatTanggal, hariIni } from "@/lib/tanggal";
 import { wherePegawai } from "@/modules/pegawai/queries";
+import { angka, LABEL_KINERJA, LABEL_POTENSI, LABEL_PREDIKAT } from "@/modules/penilaian/label";
+import { bacaUrut, peringkat, URUTAN } from "@/modules/penilaian/peringkat";
+import { daftarKinerja, nilaiPeriode, pilihPeriode, type BarisNilai } from "@/modules/penilaian/queries";
 import { filterSchema, LABEL_STATUS } from "@/modules/pegawai/schema";
 import { KATEGORI, pelatihan } from "@/modules/pelatihan/schema";
 import { LABEL_SEMESTER } from "@/modules/periode/schema";
 import { LABEL_JENIS } from "@/modules/unit-kerja/schema";
-import { whereRekam } from "@/modules/validasi/queries";
+import { defJenis } from "@/modules/validasi/jenis";
+import { rekamEkspor, whereRekam } from "@/modules/validasi/queries";
 import { LABEL_LEVEL } from "@/modules/validasi/tipe";
 
 export type Laporan = {
@@ -19,7 +23,10 @@ export type Laporan = {
   baris: string[][];
 };
 
-export const JENIS_LAPORAN = ["pegawai", "pelatihan"] as const;
+export const JENIS_LAPORAN = [
+  "pegawai", "pelatihan", "pendidikan", "prestasi", "organisasi",
+  "kinerja", "penilaian", "kompetensi", "peringkat",
+] as const;
 export type JenisLaporan = (typeof JENIS_LAPORAN)[number];
 
 const opsional = <T extends z.ZodType>(s: T) => s.optional().catch(undefined);
@@ -96,7 +103,109 @@ async function laporanPelatihan(params: Record<string, string>, pegawaiId?: stri
   };
 }
 
+type Isi = Omit<Laporan, "tanggalCetak">;
+
+/** Pendidikan, prestasi, organisasi: seperti pelatihan, hanya Diterima dan mengikuti filter halaman. */
+async function laporanRekam(slug: "pendidikan" | "prestasi" | "organisasi", params: Record<string, string>): Promise<Isi> {
+  const def = defJenis(slug);
+  const f = filterPelatihan.parse(params);
+  const rows = await rekamEkspor(def, { ...f, status: "DITERIMA" });
+  const label = (nama: string, v: string) => def.isian.find((i) => i.name === nama)?.opsi?.[v] ?? (v || "-");
+  return {
+    judul: `Data ${def.label}`,
+    filter: sebut([
+      ["Pencarian", f.q],
+      ["Level", slug === "prestasi" ? f.level && LABEL_LEVEL[f.level] : undefined],
+      ["Jenis unit", f.jenisUnit && LABEL_JENIS[f.jenisUnit]],
+      ["Unit kerja", await namaUnit(f.unit)],
+    ]),
+    kolom: kolom(["No", 4], ["Nama", 24], ["Unit Kerja", 16], ...def.isian.map((i): [string, number] => [i.label, 18])),
+    baris: rows.map((r, i) => [String(i + 1), r.pegawai, r.unit, ...def.isian.map((x) => label(x.name, r.nilai[x.name]))]),
+  };
+}
+
+type JenisNilai = "kinerja" | "penilaian" | "kompetensi" | "peringkat";
+
+const total = (r: BarisNilai) => (r.adaKinerja ? angka(r.total) : "-");
+const predikat = (r: BarisNilai) => (r.adaKinerja ? LABEL_PREDIKAT[r.predikat] : "-");
+
+/** Menu kelompok Penilaian: periode, unit, dan urutan sama dengan yang dipilih di halaman. */
+async function laporanNilai(jenis: JenisNilai, params: Record<string, string>): Promise<Isi> {
+  const f = z.object({ periode: opsional(z.uuid()), unit: opsional(z.uuid()) }).parse(params);
+  const { periode } = await pilihPeriode(f.periode);
+  const unit = await namaUnit(f.unit);
+  const urut = bacaUrut(params.urut);
+  const keterangan = sebut([
+    ["Periode", periode && `${periode.tahunAkademik} ${LABEL_SEMESTER[periode.semester]}`],
+    ["Unit kerja", unit],
+    ["Urutan", jenis === "peringkat" ? URUTAN[urut] : undefined],
+    ["Status", periode && jenis !== "kinerja" ? (periode.ditutup ? "Final (periode ditutup)" : "Sementara") : undefined],
+  ]);
+
+  if (jenis === "kinerja") {
+    const rows = periode ? await daftarKinerja(periode.id) : [];
+    return {
+      judul: "Nilai Kinerja",
+      filter: keterangan,
+      kolom: kolom(["No", 4], ["Nama", 28], ["Unit Kerja", 18], ["Ketercapaian Progja", 14], ["Kuesioner", 12]),
+      baris: rows.map((r, i) => [String(i + 1), r.nama, r.unit, r.ketercapaianProgja || "-", r.kuesioner || "-"]),
+    };
+  }
+
+  const semua = (periode ? await nilaiPeriode(periode) : []).filter((r) => !f.unit || r.unitKerjaId === f.unit);
+  const dasar = (r: BarisNilai, i: number) => [String(i + 1), r.nama, r.unitKerja];
+  const awal: [string, number][] = [["No", 4], ["Nama", 24], ["Unit Kerja", 16]];
+
+  if (jenis === "penilaian") {
+    return {
+      judul: "Penilaian Kinerja",
+      filter: keterangan,
+      kolom: kolom(...awal, ["Pendidikan", 10], ["Kompetensi", 11], ["Kinerja", 9], ["Total", 8], ["Predikat", 12], ["Talent Pool", 30]),
+      baris: semua.map((r, i) => [
+        ...dasar(r, i),
+        angka(r.nilaiPendidikan),
+        angka(r.nilaiKompetensi),
+        r.adaKinerja ? angka(r.nilaiKinerja) : "-",
+        total(r),
+        predikat(r),
+        r.adaKinerja ? `Potensi ${LABEL_POTENSI[r.tingkatPotensi]} / Kinerja ${LABEL_KINERJA[r.tingkatKinerja]}` : "-",
+      ]),
+    };
+  }
+
+  if (jenis === "kompetensi") {
+    return {
+      judul: "Nilai Kompetensi",
+      filter: keterangan,
+      kolom: kolom(...awal, ["Kompetensi", 11], ["Pelatihan", 10], ["Sertifikasi", 11], ["Prestasi", 9], ["Organisasi", 11], ["Pendidikan", 11]),
+      baris: peringkat(semua, "kompetensi").map((r, i) => [
+        ...dasar(r, i),
+        ...[r.nilaiKompetensi, r.nilaiPelatihan, r.nilaiSertifikasi, r.nilaiPrestasi, r.nilaiOrganisasi, r.nilaiPendidikan].map((n) => angka(n)),
+      ]),
+    };
+  }
+
+  return {
+    judul: "Peringkat Pegawai",
+    filter: keterangan,
+    kolom: kolom(["Peringkat", 8], ["Nama", 24], ["Unit Kerja", 16], ["Jabatan", 20], [URUTAN[urut], 13], ["Predikat", 12]),
+    baris: peringkat(semua, urut).map((r, i) => [
+      ...dasar(r, i),
+      r.jabatan,
+      angka(urut === "total" ? r.total : r.nilaiKompetensi),
+      predikat(r),
+    ]),
+  };
+}
+
 export async function susunLaporan(jenis: JenisLaporan, params: Record<string, string>, pegawaiId?: string): Promise<Laporan> {
-  const isi = jenis === "pegawai" ? await laporanPegawai(params) : await laporanPelatihan(params, pegawaiId);
+  const isi =
+    jenis === "pegawai"
+      ? await laporanPegawai(params)
+      : jenis === "pelatihan"
+        ? await laporanPelatihan(params, pegawaiId)
+        : jenis === "pendidikan" || jenis === "prestasi" || jenis === "organisasi"
+          ? await laporanRekam(jenis, params)
+          : await laporanNilai(jenis, params);
   return { ...isi, tanggalCetak: formatTanggal(hariIni()) };
 }

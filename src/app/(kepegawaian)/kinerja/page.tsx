@@ -1,3 +1,4 @@
+import { TombolEkspor } from "@/components/tombol-ekspor";
 import { PilihPeriode } from "@/components/pilih-periode";
 import { requireRole } from "@/lib/rbac";
 import { daftarKinerja, pilihPeriode } from "@/modules/penilaian/queries";
@@ -8,7 +9,10 @@ export default async function Kinerja({ searchParams }: { searchParams: Promise<
   const { periode, pilihan } = await pilihPeriode((await searchParams).periode);
   return (
     <>
-      <h1 className="mb-3 text-2xl font-semibold tracking-tight">Kinerja</h1>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <h1 className="mr-auto text-2xl font-semibold tracking-tight">Kinerja</h1>
+        {periode && <TombolEkspor jenis="kinerja" query={`periode=${periode.id}`} />}
+      </div>
       {!periode ? (
         <p>Belum ada periode. Buat di menu Periode.</p>
       ) : (

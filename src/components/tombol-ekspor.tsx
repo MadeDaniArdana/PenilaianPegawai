@@ -1,7 +1,8 @@
 // Tautan unduhan biasa; `query` = filter yang sedang aktif.
 import { Button } from "@/components/ui/button";
+import type { JenisLaporan } from "@/modules/laporan/service";
 
-export function TombolEkspor({ jenis, query }: { jenis: "pegawai" | "pelatihan"; query: string }) {
+export function TombolEkspor({ jenis, query }: { jenis: JenisLaporan; query: string }) {
   const href = (format: string) => `/api/ekspor/${jenis}?${query ? `${query}&` : ""}format=${format}`;
   return (
     <span className="flex gap-1">

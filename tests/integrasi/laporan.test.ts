@@ -106,6 +106,21 @@ describe("ekspor", () => {
     expect(f.filter).toBe("Kategori: Sertifikasi Kompetensi; Jenis unit: Fakultas");
   });
 
+  it("menu rekam jejak dan penilaian bisa diekspor PDF dan Excel, khusus Kepegawaian", async () => {
+    const jenis = ["pendidikan", "prestasi", "organisasi", "kinerja", "penilaian", "kompetensi", "peringkat"];
+    await masuk(admin);
+    for (const j of jenis) {
+      for (const format of ["pdf", "xlsx"]) {
+        const res = await minta(j, `format=${format}`);
+        expect(res.status, `${j}.${format}`).toBe(200);
+        const isi = Buffer.from(await res.arrayBuffer());
+        expect(isi.subarray(0, 2).toString("latin1")).toBe(format === "pdf" ? "%P" : "PK");
+      }
+    }
+    await masuk(pegawaiUser);
+    for (const j of jenis) await expect(minta(j, "format=xlsx")).rejects.toThrow("NOT_FOUND");
+  });
+
   it("teks yang mirip rumus tetap teks di Excel", async () => {
     await masuk(admin);
     const ws = await lembar(await minta("pelatihan", "format=xlsx&q=HYPERLINK"));

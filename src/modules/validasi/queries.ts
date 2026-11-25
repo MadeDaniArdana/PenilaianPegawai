@@ -52,6 +52,11 @@ export function rekamMilik(slug: string, pegawaiId: string) {
 
 export const PER_HALAMAN_REKAM = 25;
 
+/** Semua baris (tanpa paginasi) untuk ekspor. */
+export function rekamEkspor(def: DefJenis, f: FilterRekam) {
+  return ambilBaris(def, { where: whereRekam(def, f), orderBy: [{ pegawai: { nama: "asc" } }, { createdAt: "asc" }, { id: "asc" }] });
+}
+
 export type FilterRekam = {
   q?: string;
   status?: string;

@@ -8,7 +8,8 @@ test("ekspor berkop, laporan, dan matriks talent pool", async ({ page }) => {
   await expect(page).toHaveURL(/beranda/);
   mkdirSync("test-results", { recursive: true });
 
-  for (const jenis of ["pegawai", "pelatihan"]) {
+  const semua = ["pegawai", "pelatihan", "pendidikan", "prestasi", "organisasi", "kinerja", "penilaian", "kompetensi", "peringkat"];
+  for (const jenis of semua) {
     for (const [format, awalan] of [["pdf", "%PDF"], ["xlsx", "PK"]]) {
       const res = await page.request.get(`/api/ekspor/${jenis}?format=${format}`);
       expect(res.status(), `${jenis}.${format}`).toBe(200);
@@ -22,6 +23,15 @@ test("ekspor berkop, laporan, dan matriks talent pool", async ({ page }) => {
   const unduhan = page.waitForEvent("download");
   await page.getByRole("link", { name: "Ekspor Excel" }).click();
   expect((await unduhan).suggestedFilename()).toBe("data-pegawai.xlsx");
+
+  // Tombol ada di setiap menu Rekam jejak dan Penilaian, dan unduhannya jalan.
+  for (const url of ["/data/pendidikan", "/data/prestasi", "/data/organisasi", "/kinerja", "/penilaian", "/kompetensi", "/peringkat"]) {
+    await page.goto(url);
+    await expect(page.getByRole("link", { name: "Ekspor PDF" }), url).toBeVisible();
+    const berkas = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Ekspor Excel" }).click();
+    expect((await berkas).suggestedFilename()).toBe(`data-${url.split("/").pop()}.xlsx`);
+  }
 
   await page.goto("/laporan?laporan=pelatihan&kategori=INTERNAL");
   await expect(page.getByText("1 baris. Pratinjau 10 baris pertama.")).toBeVisible();
