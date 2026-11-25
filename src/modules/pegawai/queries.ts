@@ -1,0 +1,69 @@
+import { db } from "@/lib/db";
+import type { Prisma } from "@/generated/prisma/client";
+import { formatTanggal } from "@/lib/tanggal";
+import type { Filter } from "./schema";
+
+export const PER_HALAMAN = 25;
+
+/** Dipakai daftar dan (Fase 4) ekspor, supaya filternya sama persis. */
+export function wherePegawai(f: Filter): Prisma.PegawaiWhereInput {
+  return {
+    dihapusPada: null,
+    status: f.status,
+    unitKerjaId: f.unit,
+    jabatan: f.jabatan || undefined,
+    unitKerja: f.jenis ? { jenis: f.jenis } : undefined,
+    OR: f.q
+      ? [{ nama: { contains: f.q, mode: "insensitive" } }, { nik: { contains: f.q, mode: "insensitive" } }]
+      : undefined,
+  };
+}
+
+export async function daftarPegawai(f: Filter) {
+  const where = wherePegawai(f);
+  const orderBy: Prisma.PegawaiOrderByWithRelationInput =
+    f.sort === "unit" ? { unitKerja: { nama: f.arah } } : { [f.sort]: f.arah };
+  const [total, rows] = await Promise.all([
+    db.pegawai.count({ where }),
+    db.pegawai.findMany({
+      where,
+      orderBy: [orderBy, { id: "asc" }],
+      include: { unitKerja: true },
+      skip: (f.hal - 1) * PER_HALAMAN,
+      take: PER_HALAMAN,
+    }),
+  ]);
+  return {
+    total,
+    rows: rows.map((p) => ({
+      id: p.id,
+      nik: p.nik,
+      nitk: p.nitk ?? "",
+      nama: p.nama,
+      jabatan: p.jabatan,
+      unitKerjaId: p.unitKerjaId,
+      unit: p.unitKerja.nama,
+      mulaiKerja: formatTanggal(p.mulaiKerja),
+      email: p.email,
+      status: p.status,
+    })),
+  };
+}
+
+export type BarisPegawai = Awaited<ReturnType<typeof daftarPegawai>>["rows"][number];
+
+export async function daftarJabatan() {
+  const rows = await db.pegawai.findMany({
+    where: { dihapusPada: null },
+    distinct: ["jabatan"],
+    select: { jabatan: true },
+    orderBy: { jabatan: "asc" },
+  });
+  return rows.map((r) => r.jabatan);
+}
+
+export const jumlahPegawaiAktif = () => db.pegawai.count({ where: { status: "AKTIF", dihapusPada: null } });
+
+/** pegawaiId harus berasal dari sesi (requirePegawai). */
+export const profilPegawai = (pegawaiId: string) =>
+  db.pegawai.findFirst({ where: { id: pegawaiId, dihapusPada: null }, include: { unitKerja: true } });

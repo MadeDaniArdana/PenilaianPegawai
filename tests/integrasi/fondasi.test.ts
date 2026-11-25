@@ -1,0 +1,231 @@
+// Tes terhadap PostgreSQL sungguhan. Yang di-mock hanya lapisan Next dan pembacaan cookie sesi.
+import ExcelJS from "exceljs";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+
+const sesi = vi.hoisted(() => ({ nilai: null as null | { uid: string; sidik: string } }));
+
+vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("next/navigation", () => ({
+  notFound: () => {
+    throw new Error("NOT_FOUND");
+  },
+  redirect: (url: string) => {
+    throw new Error(`REDIRECT ${url}`);
+  },
+}));
+vi.mock("next-auth", () => ({ AuthError: class extends Error {} }));
+vi.mock("@/lib/auth", () => ({
+  auth: async () => sesi.nilai,
+  signIn: vi.fn(),
+  signOut: vi.fn(),
+  sidikSandi: (h: string) => h.slice(-16),
+}));
+
+import { GET as unduhTemplat } from "@/app/api/impor/templat/route";
+import { db } from "@/lib/db";
+import { cocokSandi } from "@/lib/password";
+import { requirePegawai, requireRole, sesiSekarang } from "@/lib/rbac";
+import { resetSandiAction } from "@/modules/akun/actions";
+import { gantiSandi } from "@/modules/akun/service";
+import * as aksiPegawai from "@/modules/pegawai/actions";
+import { bacaImpor, KOLOM_IMPOR, simpanImpor } from "@/modules/pegawai/impor";
+import { daftarPegawai, profilPegawai } from "@/modules/pegawai/queries";
+import { filterSchema, pegawaiSchema, type PegawaiInput } from "@/modules/pegawai/schema";
+import { hapusPegawai, tambahPegawai, ubahPegawai, ubahStatus } from "@/modules/pegawai/service";
+import { aktifkanPeriodeAction, simpanPeriodeAction } from "@/modules/periode/actions";
+import { periodeSchema } from "@/modules/periode/schema";
+import { aktifkanPeriode, buatPeriode, ubahPeriode } from "@/modules/periode/service";
+import { simpanUnitAction } from "@/modules/unit-kerja/actions";
+
+let admin: string;
+let unit: string;
+
+async function masukSebagai(userId: string) {
+  const u = await db.user.findUniqueOrThrow({ where: { id: userId } });
+  sesi.nilai = { uid: u.id, sidik: u.passwordHash.slice(-16) };
+}
+
+const isian = (n: number, ubah: Record<string, string> = {}) =>
+  ({
+  nik: `NIK${n}`,
+  nitk: "",
+  nama: `Pegawai ${n}`,
+  jabatan: "Staf TU, FTIK",
+  unitKerjaId: unit,
+  mulaiKerja: "01/02/2020",
+  email: `p${n}@uti.test`,
+  status: "AKTIF",
+  ...ubah,
+  }) as PegawaiInput;
+const data = (n: number, ubah: Record<string, string> = {}) => pegawaiSchema.parse(isian(n, ubah));
+const akunDari = (pegawaiId: string) => db.user.findUniqueOrThrow({ where: { pegawaiId } });
+
+beforeAll(async () => {
+  if (!new URL(process.env.DATABASE_URL!).pathname.endsWith("_tes")) throw new Error("Hanya untuk database _tes");
+  const tabel = await db.$queryRaw<{ tablename: string }[]>`
+    SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
+  await db.$executeRawUnsafe(`TRUNCATE ${tabel.map((t) => `"${t.tablename}"`).join(", ")} CASCADE`);
+  admin = (await db.user.create({ data: { email: "kp@uti.test", passwordHash: "x".repeat(40), peran: "KEPEGAWAIAN", wajibGantiSandi: false } })).id;
+  unit = (await db.unitKerja.create({ data: { nama: "FTIK", jenis: "FAKULTAS" } })).id;
+});
+
+describe("otorisasi", () => {
+  let a: string;
+  let b: string;
+
+  beforeAll(async () => {
+    a = (await tambahPegawai(data(1), admin)).id;
+    b = (await tambahPegawai(data(2), admin)).id;
+  });
+
+  it("tanpa sesi diarahkan ke login", async () => {
+    sesi.nilai = null;
+    await expect(requireRole("KEPEGAWAIAN")).rejects.toThrow("REDIRECT /login");
+  });
+
+  it("login pertama dipaksa ganti kata sandi", async () => {
+    await masukSebagai((await akunDari(a)).id);
+    await expect(requirePegawai()).rejects.toThrow("REDIRECT /ganti-sandi");
+  });
+
+  it("pegawai A hanya mendapat datanya sendiri dan tidak bisa menyentuh data B", async () => {
+    await db.user.update({ where: { pegawaiId: a }, data: { wajibGantiSandi: false } });
+    await masukSebagai((await akunDari(a)).id);
+
+    const s = await requirePegawai();
+    expect(s.pegawaiId).toBe(a);
+    expect((await profilPegawai(s.pegawaiId))?.nik).toBe("NIK1");
+
+    const form = new FormData();
+    const percobaan = [
+      () => requireRole("KEPEGAWAIAN"),
+      () => aksiPegawai.tambahPegawaiAction(isian(9)),
+      () => aksiPegawai.ubahPegawaiAction(b, isian(2, { nama: "Diretas" })),
+      () => aksiPegawai.ubahStatusAction(b, "RESIGN"),
+      () => aksiPegawai.hapusPegawaiAction(b),
+      () => aksiPegawai.pratinjauImporAction(form),
+      () => aksiPegawai.simpanImporAction(form),
+      () => resetSandiAction(b),
+      () => simpanPeriodeAction(null, { tahunAkademik: "2030/2031", semester: "GANJIL", mulai: "01/09/2030", selesai: "01/02/2031" }),
+      () => aktifkanPeriodeAction(b),
+      () => simpanUnitAction(null, { nama: "Palsu", jenis: "LEMBAGA" }),
+      () => unduhTemplat(),
+    ];
+    for (const coba of percobaan) await expect(coba()).rejects.toThrow("NOT_FOUND");
+
+    const dataB = await db.pegawai.findUniqueOrThrow({ where: { id: b } });
+    expect(dataB).toMatchObject({ nama: "Pegawai 2", status: "AKTIF", dihapusPada: null });
+    expect(await db.pegawai.count()).toBe(2);
+  });
+
+  it("ganti kata sandi membatalkan sesi lama", async () => {
+    const u = await akunDari(a);
+    await db.user.update({ where: { id: u.id }, data: { passwordHash: (await import("@/lib/password").then((m) => m.hashSandi("sandi-lama-123"))) } });
+    await masukSebagai(u.id);
+    await expect(gantiSandi(u.id, "salah", "sandi-baru-123")).rejects.toThrow("saat ini salah");
+    await gantiSandi(u.id, "sandi-lama-123", "sandi-baru-123");
+    expect(await sesiSekarang()).toBeNull();
+  });
+
+  it("Nonaktif, Resign, dan hapus menonaktifkan akun", async () => {
+    await masukSebagai((await akunDari(b)).id);
+    expect(await sesiSekarang()).not.toBeNull();
+
+    await ubahStatus(b, "NONAKTIF", admin);
+    expect(await sesiSekarang()).toBeNull();
+    await ubahStatus(b, "AKTIF", admin);
+    expect((await akunDari(b)).aktif).toBe(true);
+    await ubahStatus(b, "RESIGN", admin);
+    expect((await akunDari(b)).aktif).toBe(false);
+    expect((await db.pegawai.findUniqueOrThrow({ where: { id: b } })).tanggalResign).not.toBeNull();
+
+    await hapusPegawai(b, admin);
+    expect((await db.pegawai.findUniqueOrThrow({ where: { id: b } })).dihapusPada).not.toBeNull();
+    expect((await akunDari(b)).aktif).toBe(false);
+    expect((await daftarPegawai(filterSchema.parse({}))).rows.map((r) => r.id)).toEqual([a]);
+  });
+
+  it("NIK ganda ditolak dengan menyebut pemiliknya, NIK tidak bisa diubah, perubahan tercatat", async () => {
+    await expect(tambahPegawai(data(3, { nik: "NIK1" }), admin)).rejects.toThrow("NIK ini sudah dipakai oleh Pegawai 1");
+    await expect(tambahPegawai(data(3, { email: "kp@uti.test" }), admin)).rejects.toThrow("Email ini sudah dipakai");
+    await expect(ubahPegawai(a, data(1, { nik: "LAIN" }), admin)).rejects.toThrow("NIK tidak dapat diubah");
+
+    await ubahPegawai(a, data(1, { email: "baru@uti.test", jabatan: "Ka. TU" }), admin);
+    expect((await akunDari(a)).email).toBe("baru@uti.test");
+    const log = await db.auditLog.findFirstOrThrow({ where: { aksi: "PEGAWAI_UBAH", entitasId: a } });
+    expect(log).toMatchObject({ aktorId: admin, sebelum: { jabatan: "Staf TU, FTIK" }, sesudah: { jabatan: "Ka. TU" } });
+    expect(JSON.stringify(await db.auditLog.findMany())).not.toContain("argon2");
+  });
+});
+
+describe("impor Excel", () => {
+  async function berkas(baris: string[][]) {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("Pegawai");
+    ws.addRow([...KOLOM_IMPOR]);
+    ws.addRows(baris);
+    return (await wb.xlsx.writeBuffer()) as ArrayBuffer;
+  }
+  const baris = (n: number, ubah: Partial<Record<(typeof KOLOM_IMPOR)[number], string>> = {}) => {
+    const isi = {
+      NIK: `IMP${n}`, NITK: "", Nama: `Impor ${n}`, Jabatan: "Staf", "Unit Kerja": "ftik",
+      "Mulai Kerja": "10/10/2019", Email: `imp${n}@uti.test`, Status: "", ...ubah,
+    };
+    return KOLOM_IMPOR.map((k) => isi[k]);
+  };
+
+  it("55 baris valid tersimpan beserta akun; baris bermasalah dilaporkan dan dilewati", async () => {
+    const isiBerkas = await berkas([
+      ...Array.from({ length: 55 }, (_, i) => baris(i + 1)),
+      baris(100, { NIK: "IMP1" }),
+      baris(101, { "Unit Kerja": "Tidak Ada" }),
+      baris(102, { Email: "bukan-email" }),
+      baris(103, { NIK: "NIK1" }),
+      baris(104, { "Mulai Kerja": "2021" }),
+    ]);
+
+    const pratinjau = await bacaImpor(isiBerkas);
+    expect(pratinjau).toHaveLength(60);
+    const salah = pratinjau.filter((b) => b.galat.length);
+    expect(salah.map((b) => b.baris)).toEqual([57, 58, 59, 60, 61]);
+    expect(salah[0].galat.join()).toContain("sama dengan baris 2");
+    expect(await db.pegawai.count({ where: { nik: { startsWith: "IMP" } } })).toBe(0); // pratinjau tidak menulis
+
+    const hasil = await simpanImpor(isiBerkas, admin);
+    expect(hasil.akun).toHaveLength(55);
+    expect(hasil.dilewati).toBe(5);
+    expect(await db.pegawai.count({ where: { nik: { startsWith: "IMP" } } })).toBe(55);
+    const u = await db.user.findUniqueOrThrow({ where: { email: "imp7@uti.test" } });
+    expect(u).toMatchObject({ peran: "PEGAWAI", wajibGantiSandi: true, aktif: true });
+    expect(await cocokSandi(u.passwordHash, hasil.akun.find((x) => x.email === u.email)!.sandi)).toBe(true);
+  });
+
+  it("menolak berkas yang bukan Excel", async () => {
+    await expect(bacaImpor(new TextEncoder().encode("halo").buffer as ArrayBuffer)).rejects.toThrow("bukan Excel");
+  });
+});
+
+describe("periode", () => {
+  const p = (tahunAkademik: string, semester: string) =>
+    periodeSchema.parse({ tahunAkademik, semester, mulai: "01/09/2026", selesai: "28/02/2027" });
+
+  it("hanya satu yang aktif dan periode tertutup terkunci", async () => {
+    const x = await buatPeriode(p("2026/2027", "GANJIL"), admin);
+    const y = await buatPeriode(p("2026/2027", "GENAP"), admin);
+    await aktifkanPeriode(x.id, admin);
+    await aktifkanPeriode(y.id, admin);
+    expect((await db.periode.findMany({ where: { aktif: true } })).map((r) => r.id)).toEqual([y.id]);
+    await expect(db.periode.update({ where: { id: x.id }, data: { aktif: true } })).rejects.toThrow();
+
+    await db.periode.update({ where: { id: x.id }, data: { ditutup: true } });
+    await expect(aktifkanPeriode(x.id, admin)).rejects.toThrow("sudah ditutup");
+    await expect(ubahPeriode(x.id, p("2028/2029", "GANJIL"), admin)).rejects.toThrow("sudah ditutup");
+    await expect(buatPeriode(p("2026/2027", "GENAP"), admin)).rejects.toThrow("sudah ada");
+  });
+
+  it("menolak tahun akademik yang tidak berurutan", () => {
+    expect(() => p("2026/2028", "GANJIL")).toThrow();
+  });
+});
