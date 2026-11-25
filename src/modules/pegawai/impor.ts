@@ -14,6 +14,37 @@ export const KOLOM_IMPOR = ["NIK", "NITK", "Nama", "Jabatan", "Unit Kerja", "Mul
 type Kolom = (typeof KOLOM_IMPOR)[number];
 const WAJIB: Kolom[] = ["NIK", "Nama", "Jabatan", "Unit Kerja", "Mulai Kerja", "Email"];
 
+// Judul kolom lain yang dipakai spreadsheet lama.
+const ALIAS_KOLOM: Record<string, Kolom> = { "alamat email": "Email", "e-mail": "Email", "tmt": "Mulai Kerja" };
+// Nama panjang di spreadsheet lama -> nama unit di sistem.
+const ALIAS_UNIT: Record<string, string> = {
+  "fakultas teknik dan ilmu komputer": "ftik",
+  "fakultas ekonomi dan bisnis": "feb",
+  "fakultas sastra dan ilmu pendidikan": "fsip",
+};
+
+/** "Pelatihan Combased & PKL" = "Pelatihan Combased dan PKL"; tanda baca dan spasi ganda diabaikan. */
+export function samakanUnit(nama: string): string {
+  const n = nama.toLowerCase().replaceAll("&", " dan ").replace(/[^a-z0-9]+/g, " ").trim();
+  return ALIAS_UNIT[n] ?? n;
+}
+
+/** Mencari baris judul (boleh bukan baris pertama, boleh bukan lembar pertama). */
+function cariJudul(wb: ExcelJS.Workbook) {
+  for (const ws of wb.worksheets) {
+    for (let n = 1; n <= Math.min(20, ws.rowCount); n++) {
+      const posisi = new Map<Kolom, number>();
+      ws.getRow(n).eachCell((c, i) => {
+        const t = teksSel(c.value).toLowerCase();
+        const kolom = KOLOM_IMPOR.find((k) => k.toLowerCase() === t) ?? ALIAS_KOLOM[t];
+        if (kolom && !posisi.has(kolom)) posisi.set(kolom, i);
+      });
+      if (posisi.has("NIK") && posisi.has("Nama")) return { ws, baris: n, posisi };
+    }
+  }
+  return null;
+}
+
 export type BarisImpor = {
   baris: number;
   isi: Record<Kolom, string>;
@@ -63,21 +94,21 @@ export async function bacaImpor(berkas: ArrayBuffer): Promise<BarisImpor[]> {
       "Berkas bukan Excel (.xlsx) yang dapat dibaca. Buka di Excel lalu Simpan Sebagai .xlsx, atau salin datanya ke templat yang disediakan.",
     );
   }
-  const ws = wb.worksheets[0];
-  if (!ws) throw new GalatBisnis("Berkas Excel tidak memiliki lembar.");
-  if (ws.rowCount > MAKS_BARIS_IMPOR + 1) throw new GalatBisnis(`Maksimal ${MAKS_BARIS_IMPOR} baris per impor.`);
-
-  const posisi = new Map<string, number>();
-  ws.getRow(1).eachCell((c, i) => posisi.set(teksSel(c.value).toLowerCase(), i));
-  const hilang = WAJIB.filter((k) => !posisi.has(k.toLowerCase()));
-  if (hilang.length) throw new GalatBisnis(`Kolom tidak ditemukan di baris pertama: ${hilang.join(", ")}.`);
+  const judul = cariJudul(wb);
+  if (!judul) {
+    throw new GalatBisnis(`Baris judul kolom tidak ditemukan. Perlu kolom: ${WAJIB.join(", ")}.`);
+  }
+  const { ws, posisi } = judul;
+  const hilang = WAJIB.filter((k) => !posisi.has(k));
+  if (hilang.length) throw new GalatBisnis(`Kolom tidak ditemukan: ${hilang.join(", ")}.`);
+  if (ws.rowCount > 20_000) throw new GalatBisnis(`Maksimal ${MAKS_BARIS_IMPOR} baris per impor.`);
 
   const [unit, pegawai, pengguna] = await Promise.all([
     db.unitKerja.findMany(),
     db.pegawai.findMany({ select: { nik: true, nitk: true, email: true } }),
     db.user.findMany({ select: { email: true } }),
   ]);
-  const unitDariNama = new Map(unit.map((u) => [u.nama.toLowerCase(), u.id]));
+  const unitDariNama = new Map(unit.map((u) => [samakanUnit(u.nama), u.id]));
   const terpakai = {
     nik: new Set(pegawai.map((p) => p.nik)),
     nitk: new Set(pegawai.flatMap((p) => (p.nitk ? [p.nitk] : []))),
@@ -86,18 +117,24 @@ export async function bacaImpor(berkas: ArrayBuffer): Promise<BarisImpor[]> {
   const diBerkas = { nik: new Map<string, number>(), nitk: new Map<string, number>(), email: new Map<string, number>() };
 
   const hasil: BarisImpor[] = [];
-  for (let n = 2; n <= ws.rowCount; n++) {
+  for (let n = judul.baris + 1; n <= ws.rowCount; n++) {
     const row = ws.getRow(n);
     const isi = Object.fromEntries(
       KOLOM_IMPOR.map((k) => {
-        const i = posisi.get(k.toLowerCase());
-        return [k, i ? teksSel(row.getCell(i).value) : ""];
+        const i = posisi.get(k);
+        const v = i ? teksSel(row.getCell(i).value) : "";
+        return [k, v === "-" ? "" : v];
       }),
     ) as Record<Kolom, string>;
-    if (Object.values(isi).every((v) => !v)) continue;
+    const terisi = Object.values(isi).filter(Boolean);
+    if (!terisi.length) continue;
+    // Baris sekat (nama bagian digabung selebar tabel) dan judul dua baris bukan data pegawai.
+    if (terisi.length >= 3 && new Set(terisi).size === 1) continue;
+    if (isi.NIK.toLowerCase() === "nik" && isi.Nama.toLowerCase() === "nama") continue;
+    if (hasil.length >= MAKS_BARIS_IMPOR) throw new GalatBisnis(`Maksimal ${MAKS_BARIS_IMPOR} baris per impor.`);
 
     const galat: string[] = [];
-    const unitKerjaId = unitDariNama.get(isi["Unit Kerja"].toLowerCase());
+    const unitKerjaId = unitDariNama.get(samakanUnit(isi["Unit Kerja"]));
     if (!unitKerjaId) galat.push(isi["Unit Kerja"] ? `Unit Kerja "${isi["Unit Kerja"]}" belum terdaftar.` : "Unit kerja wajib diisi.");
 
     const cek = pegawaiSchema.omit({ unitKerjaId: true }).safeParse({
@@ -109,7 +146,10 @@ export async function bacaImpor(berkas: ArrayBuffer): Promise<BarisImpor[]> {
       email: isi.Email,
       status: isi.Status ? isi.Status.toUpperCase().replace(/[^A-Z]/g, "") : "AKTIF",
     });
-    if (!cek.success) galat.push(...cek.error.issues.map((i) => i.message));
+    if (!cek.success) {
+      // Satu pesan per kolom (yang pertama paling relevan).
+      galat.push(...new Map(cek.error.issues.map((i) => [i.path[0], i.message] as const).reverse()).values());
+    }
 
     const unik = { nik: isi.NIK, nitk: isi.NITK, email: isi.Email.toLowerCase() };
     for (const [kunci, label] of [["nik", "NIK"], ["nitk", "NITK"], ["email", "Email"]] as const) {

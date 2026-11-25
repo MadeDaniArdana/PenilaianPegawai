@@ -9,3 +9,7 @@ test-results
 playwright-report
 src/generated
 data
+*.xlsx
+*.xls
+*.csv
+docs

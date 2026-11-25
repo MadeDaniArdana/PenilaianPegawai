@@ -240,6 +240,33 @@ describe("impor Excel", () => {
     expect(hasil[0].data).toMatchObject({ nama: "Nama Berformat", email: "imp900@uti.test", jabatan: "Staf Rumus" });
   });
 
+  it("membaca bentuk spreadsheet lama: judul di baris 7, baris sekat, nama unit panjang", async () => {
+    await db.unitKerja.create({ data: { nama: "Pelatihan Combased dan PKL", jenis: "BIRO_BAGIAN" } });
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("DATA PEGAWAI");
+    const judul = ["No.", "NITK", "NIK", "Nama", "Jabatan", "Unit Kerja", "Mulai Kerja", "Alamat Email"];
+    ws.getRow(4).values = [undefined, "DATA PEGAWAI (CONTOH)"];
+    ws.getRow(7).values = [undefined, ...judul];
+    for (let i = 0; i < judul.length; i++) ws.mergeCells(7, i + 2, 8, i + 2);
+    const sekat = (n: number, teks: string) => {
+      ws.getRow(n).getCell(2).value = teks;
+      ws.mergeCells(n, 2, n, 9);
+    };
+    sekat(9, "FTIK");
+    ws.getRow(10).values = [undefined, 1, "-", "LAMA1", "Satu", "Ka. TU", "Fakultas Teknik dan Ilmu Komputer", new Date("2020-05-04"), "satu@uti.test"];
+    sekat(11, "TU Pelatihan");
+    ws.getRow(12).values = [undefined, 2, "", "LAMA2", "Dua", "Staf", "Pelatihan Combased & PKL\\", "1/9/2019", "dua@uti.test"];
+    ws.getRow(13).values = [undefined, 3, "", "", "Tanpa NIK", "Staf", "FTIK", "01/09/2019", "tiga@uti.test"];
+
+    const hasil = await bacaImpor((await wb.xlsx.writeBuffer()) as ArrayBuffer);
+    expect(hasil.map((b) => [b.baris, b.isi.Nama, b.galat])).toEqual([
+      [10, "Satu", []],
+      [12, "Dua", []],
+      [13, "Tanpa NIK", ["NIK wajib diisi."]],
+    ]);
+    expect(hasil[0].data).toMatchObject({ nik: "LAMA1", nitk: null, email: "satu@uti.test" });
+  });
+
   it("menolak berkas yang bukan Excel", async () => {
     await expect(bacaImpor(new TextEncoder().encode("halo").buffer as ArrayBuffer)).rejects.toThrow("bukan Excel");
   });
