@@ -222,6 +222,24 @@ describe("impor Excel", () => {
     expect(await cocokSandi(u.passwordHash, hasil.akun.find((x) => x.email === u.email)!.sandi)).toBe(true);
   });
 
+  it("sel gabungan kosong, hyperlink, dan rumus tidak membuat galat server", async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("Pegawai");
+    ws.addRow([...KOLOM_IMPOR]);
+    ws.mergeCells("I1:J1"); // judul tambahan kosong yang digabung
+    const isi: ExcelJS.CellValue[] = baris(900);
+    isi[2] = { richText: [{ text: "Nama " }, { text: "Berformat" }] };
+    isi[6] = { text: "imp900@uti.test", hyperlink: "mailto:imp900@uti.test" };
+    isi[3] = { formula: "A1", result: "Staf Rumus" };
+    ws.addRow(isi);
+    ws.addRow([]);
+    ws.mergeCells("A3:H3"); // baris sekat kosong
+    const hasil = await bacaImpor((await wb.xlsx.writeBuffer()) as ArrayBuffer);
+    expect(hasil).toHaveLength(1);
+    expect(hasil[0].galat).toEqual([]);
+    expect(hasil[0].data).toMatchObject({ nama: "Nama Berformat", email: "imp900@uti.test", jabatan: "Staf Rumus" });
+  });
+
   it("menolak berkas yang bukan Excel", async () => {
     await expect(bacaImpor(new TextEncoder().encode("halo").buffer as ArrayBuffer)).rejects.toThrow("bukan Excel");
   });

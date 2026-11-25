@@ -38,13 +38,17 @@ export async function buatTemplat(): Promise<Buffer> {
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
 
-function teksSel(cell: ExcelJS.Cell): string {
-  const v = cell.value;
+// Tidak memakai cell.text: getter ExcelJS itu melempar TypeError pada sel gabungan yang kosong.
+export function teksSel(v: ExcelJS.CellValue): string {
   if (v === null || v === undefined) return "";
   if (v instanceof Date) return formatTanggal(v);
   // Angka di atas 15 digit sudah dibulatkan Excel; biarkan gagal validasi daripada menyimpan NIK yang salah.
   if (typeof v === "number") return Number.isSafeInteger(v) ? String(v) : `${v} (format sel sebagai Teks)`;
-  return cell.text.trim();
+  if (typeof v !== "object") return String(v).trim();
+  if ("richText" in v) return v.richText.map((r) => r.text).join("").trim();
+  if ("hyperlink" in v) return teksSel(v.text);
+  if ("formula" in v || "sharedFormula" in v) return teksSel(v.result);
+  return ""; // sel galat (#N/A, #REF!)
 }
 
 /** Membaca dan memvalidasi berkas. Dipanggil untuk pratinjau DAN saat menyimpan (data klien tidak dipercaya). */
@@ -53,15 +57,18 @@ export async function bacaImpor(berkas: ArrayBuffer): Promise<BarisImpor[]> {
   const wb = new ExcelJS.Workbook();
   try {
     await wb.xlsx.load(berkas);
-  } catch {
-    throw new GalatBisnis("Berkas bukan Excel (.xlsx) yang dapat dibaca. Gunakan templat yang disediakan.");
+  } catch (e) {
+    console.error("Impor: berkas gagal dibaca:", e);
+    throw new GalatBisnis(
+      "Berkas bukan Excel (.xlsx) yang dapat dibaca. Buka di Excel lalu Simpan Sebagai .xlsx, atau salin datanya ke templat yang disediakan.",
+    );
   }
   const ws = wb.worksheets[0];
   if (!ws) throw new GalatBisnis("Berkas Excel tidak memiliki lembar.");
   if (ws.rowCount > MAKS_BARIS_IMPOR + 1) throw new GalatBisnis(`Maksimal ${MAKS_BARIS_IMPOR} baris per impor.`);
 
   const posisi = new Map<string, number>();
-  ws.getRow(1).eachCell((c, i) => posisi.set(c.text.trim().toLowerCase(), i));
+  ws.getRow(1).eachCell((c, i) => posisi.set(teksSel(c.value).toLowerCase(), i));
   const hilang = WAJIB.filter((k) => !posisi.has(k.toLowerCase()));
   if (hilang.length) throw new GalatBisnis(`Kolom tidak ditemukan di baris pertama: ${hilang.join(", ")}.`);
 
@@ -84,7 +91,7 @@ export async function bacaImpor(berkas: ArrayBuffer): Promise<BarisImpor[]> {
     const isi = Object.fromEntries(
       KOLOM_IMPOR.map((k) => {
         const i = posisi.get(k.toLowerCase());
-        return [k, i ? teksSel(row.getCell(i)) : ""];
+        return [k, i ? teksSel(row.getCell(i).value) : ""];
       }),
     ) as Record<Kolom, string>;
     if (Object.values(isi).every((v) => !v)) continue;
