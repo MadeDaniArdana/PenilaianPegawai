@@ -17,13 +17,17 @@ const MENU = {
     { href: "/data/pendidikan", label: "Pendidikan" },
     { href: "/data/prestasi", label: "Prestasi" },
     { href: "/data/organisasi", label: "Organisasi" },
+    { href: "/kinerja", label: "Kinerja" },
+    { href: "/penilaian", label: "Penilaian" },
     { href: "/konfigurasi/periode", label: "Periode" },
+    { href: "/konfigurasi/penilaian", label: "Skor dan Bobot" },
     { href: "/konfigurasi/unit-kerja", label: "Unit Kerja" },
   ],
   PEGAWAI: [
     { href: "/saya", label: "Beranda" },
     { href: "/profil", label: "Profil Saya" },
     { href: "/rekam-jejak", label: "Rekam Jejak Saya" },
+    { href: "/nilai-saya", label: "Nilai Saya" },
   ],
 };
 

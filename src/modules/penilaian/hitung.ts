@@ -1,0 +1,105 @@
+// Mengambil data dari database lalu menyerahkannya ke mesin murni (src/lib/scoring).
+import type { Tx } from "@/lib/db";
+import { GalatBisnis } from "@/lib/hasil";
+import { hitungPenilaian, type Konfigurasi } from "@/lib/scoring/engine";
+import type { Predikat } from "@/generated/prisma/enums";
+import { TINGKAT_KINERJA, TINGKAT_POTENSI } from "./label";
+
+export async function muatKonfigurasi(tx: Tx): Promise<Konfigurasi> {
+  // Berurutan: satu transaksi = satu koneksi.
+  const k = await tx.konfigurasiPenilaian.findFirst({ where: { aktif: true } });
+  const skor = await tx.skorReferensi.findMany();
+  if (!k) throw new GalatBisnis("Konfigurasi penilaian belum ada.");
+  const kelompok = (nama: string) =>
+    Object.fromEntries(skor.filter((s) => s.kelompok === nama).map((s) => [s.kunci, s.skor.toNumber()]));
+  return {
+    bobot: {
+      pendidikan: k.bobotPendidikan.toNumber(),
+      kompetensi: k.bobotKompetensi.toNumber(),
+      kinerja: k.bobotKinerja.toNumber(),
+      pelatihan: k.bobotPelatihan.toNumber(),
+      sertifikasi: k.bobotSertifikasi.toNumber(),
+      prestasi: k.bobotPrestasi.toNumber(),
+      organisasi: k.bobotOrganisasi.toNumber(),
+    },
+    plafon: {
+      pelatihan: k.plafonPelatihan.toNumber(),
+      sertifikasi: k.plafonSertifikasi.toNumber(),
+      prestasi: k.plafonPrestasi.toNumber(),
+      organisasi: k.plafonOrganisasi.toNumber(),
+    },
+    skor: {
+      pendidikan: kelompok("PENDIDIKAN"),
+      levelPelatihan: kelompok("LEVEL_PELATIHAN"),
+      levelSertifikasi: kelompok("LEVEL_SERTIFIKASI"),
+      prestasi: kelompok("PRESTASI"),
+      organisasi: kelompok("ORGANISASI"),
+    },
+    ambang: { cukup: k.ambangCukup, baik: k.ambangBaik, sangatBaik: k.ambangSangatBaik },
+  };
+}
+
+const dua = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+
+/**
+ * Nilai satu atau banyak pegawai untuk satu periode. Hanya item DITERIMA s.d. akhir periode:
+ * pelatihan menurut tanggal selesai (atau mulai); item bertahun saja menurut tahun akhir periode.
+ */
+export async function hitungPeriode(
+  tx: Tx,
+  periode: { id: string; selesai: Date },
+  cfg: Konfigurasi,
+  pegawaiId?: string,
+) {
+  const tahunAkhir = periode.selesai.getUTCFullYear();
+  const diterima = { status: "DITERIMA" as const };
+  const pegawai = await tx.pegawai.findMany({
+    where: { id: pegawaiId, status: "AKTIF", dihapusPada: null },
+    orderBy: { nama: "asc" },
+    include: {
+      unitKerja: true,
+      kinerja: { where: { periodeId: periode.id } },
+      pendidikan: { where: { ...diterima, tahunLulus: { lte: tahunAkhir } } },
+      pelatihan: {
+        where: {
+          ...diterima,
+          OR: [
+            { tanggalSelesai: { lte: periode.selesai } },
+            { tanggalSelesai: null, tanggalMulai: { lte: periode.selesai } },
+          ],
+        },
+      },
+      prestasi: { where: { ...diterima, tahun: { lte: tahunAkhir } } },
+      organisasi: { where: { ...diterima, tahun: { lte: tahunAkhir } } },
+    },
+  });
+
+  return pegawai.map((p) => {
+    const k = p.kinerja[0];
+    const kinerja = k ? { progja: k.ketercapaianProgja.toNumber(), kuesioner: k.kuesioner.toNumber() } : null;
+    const h = hitungPenilaian(p, kinerja ?? { progja: 0, kuesioner: 0 }, cfg);
+    return {
+      pegawaiId: p.id,
+      unitKerjaId: p.unitKerjaId,
+      nama: p.nama,
+      jabatan: p.jabatan,
+      unitKerja: p.unitKerja.nama,
+      kinerja,
+      nilaiPendidikan: dua(h.nPendidikan),
+      nilaiPelatihan: dua(h.nPelatihan),
+      nilaiSertifikasi: dua(h.nSertifikasi),
+      nilaiPrestasi: dua(h.nPrestasi),
+      nilaiOrganisasi: dua(h.nOrganisasi),
+      nilaiKompetensi: dua(h.nKompetensi),
+      nilaiKinerja: dua(h.nKinerja),
+      total: dua(h.total),
+      potensi: dua(h.potensi),
+      predikat: h.predikat as Predikat,
+      tingkatPotensi: TINGKAT_POTENSI[h.idxPotensi],
+      tingkatKinerja: TINGKAT_KINERJA[h.idxKinerja],
+      kategoriTalenta: h.kategoriTalenta as "SANGAT_RENDAH" | "RENDAH" | "SEDANG" | "TINGGI" | "SANGAT_TINGGI",
+    };
+  });
+}
+
+export type Nilai = Awaited<ReturnType<typeof hitungPeriode>>[number];

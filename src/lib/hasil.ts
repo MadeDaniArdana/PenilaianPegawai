@@ -29,6 +29,10 @@ export async function jalankan<T>(fn: () => Promise<T>): Promise<Hasil<T>> {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
       return { ok: false, pesan: "Data yang sama sudah ada." };
     }
+    // Dua transaksi Serializable bertabrakan.
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2034") {
+      return { ok: false, pesan: "Data sedang diubah pengguna lain. Coba lagi." };
+    }
     throw e;
   }
 }
