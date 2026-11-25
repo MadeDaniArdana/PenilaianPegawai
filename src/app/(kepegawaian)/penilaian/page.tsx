@@ -6,7 +6,7 @@ import { angka, LABEL_KINERJA, LABEL_POTENSI, LABEL_PREDIKAT } from "@/modules/p
 import { nilaiPeriode, pilihPeriode } from "@/modules/penilaian/queries";
 import { TombolPenilaian } from "./tombol";
 
-export default async function Penilaian({ searchParams }: { searchParams: Promise<{ periode?: string }> }) {
+export default async function Evaluasi({ searchParams }: { searchParams: Promise<{ periode?: string }> }) {
   await requireRole("KEPEGAWAIAN");
   const { periode, nama, pilihan } = await pilihPeriode((await searchParams).periode);
   if (!periode) return <p>Belum ada periode. Buat di menu Periode.</p>;
@@ -16,7 +16,7 @@ export default async function Penilaian({ searchParams }: { searchParams: Promis
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-2xl font-semibold tracking-tight">Penilaian</h1>
+        <h1 className="mr-auto text-2xl font-semibold tracking-tight">Evaluasi</h1>
         <TombolEkspor jenis="penilaian" query={`periode=${periode.id}`} />
         {!periode.ditutup && (
           <TombolPenilaian periodeId={periode.id} nama={nama.replace(" (aktif)", "")} jumlah={rows.length} aktif={periode.aktif} />
@@ -32,7 +32,7 @@ export default async function Penilaian({ searchParams }: { searchParams: Promis
         <Table>
           <TableHeader>
             <TableRow>
-              {["Nama", "Unit Kerja", "Pendidikan", "Kompetensi", "Kinerja", "Total", "Predikat", "Talent pool"].map((h, i) => (
+              {["Nama", "Jabatan", "Pendidikan", "Kompetensi", "Kinerja", "Total", "Predikat", "Kategori"].map((h, i) => (
                 <TableHead key={h} className={i === 0 ? "sticky left-0 z-10 bg-muted" : undefined}>
                   {h}
                 </TableHead>
@@ -43,7 +43,7 @@ export default async function Penilaian({ searchParams }: { searchParams: Promis
             {rows.map((r) => (
               <TableRow key={r.pegawaiId} className="h-11">
                 <TableCell className="sticky left-0 bg-card font-medium">{r.nama}</TableCell>
-                <TableCell>{r.unitKerja}</TableCell>
+                <TableCell className="min-w-40 whitespace-normal">{r.jabatan}</TableCell>
                 <TableCell>{angka(r.nilaiPendidikan)}</TableCell>
                 <TableCell>{angka(r.nilaiKompetensi)}</TableCell>
                 <TableCell>{r.adaKinerja ? angka(r.nilaiKinerja) : "Belum diinput"}</TableCell>
@@ -57,7 +57,7 @@ export default async function Penilaian({ searchParams }: { searchParams: Promis
             {rows.length === 0 && (
               <TableRow>
                 <TableCell colSpan={8} className="py-8 text-center">
-                  Tidak ada data penilaian.
+                  Tidak ada data evaluasi.
                 </TableCell>
               </TableRow>
             )}

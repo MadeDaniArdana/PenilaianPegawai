@@ -51,7 +51,7 @@ export function DetailRekam({ def, baris }: { def: DefJenis; baris: BarisRekam }
       <div className="flex flex-wrap items-center gap-2">
         <strong>{baris.pegawai}</strong>
         <span className="text-muted-foreground">
-          {baris.jabatan} · {baris.unit}
+          {baris.jabatan}
         </span>
         <StatusValidasiBadge status={baris.status} />
       </div>

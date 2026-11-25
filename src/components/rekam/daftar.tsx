@@ -43,7 +43,7 @@ export function DaftarRekam({ slug, rows, admin, peserta, namaSendiri, bukaTamba
           <TableHeader>
             <TableRow>
               {admin && <TableHead className="sticky left-0 z-10 bg-muted">Peserta</TableHead>}
-              {admin && <TableHead>Unit Kerja</TableHead>}
+              {admin && <TableHead>Jabatan</TableHead>}
               <TableHead>Status</TableHead>
               {def.isian.map((f) => (
                 <TableHead key={f.name}>{f.label}</TableHead>
@@ -56,7 +56,7 @@ export function DaftarRekam({ slug, rows, admin, peserta, namaSendiri, bukaTamba
             {rows.map((b) => (
               <TableRow key={b.id} className="h-11">
                 {admin && <TableCell className="sticky left-0 bg-card font-medium">{b.pegawai}</TableCell>}
-                {admin && <TableCell>{b.unit}</TableCell>}
+                {admin && <TableCell className="min-w-40 whitespace-normal">{b.jabatan}</TableCell>}
                 <TableCell className="max-w-56 whitespace-normal">
                   <StatusValidasiBadge status={b.status} />
                   {b.status === "DITOLAK" && b.catatan && <p className="mt-1 text-xs text-red-900">{b.catatan}</p>}

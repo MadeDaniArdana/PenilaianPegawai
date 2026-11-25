@@ -40,8 +40,8 @@
 
 **Akhir semester**
 1. **Kinerja**: isi Ketercapaian Progja dan Kuesioner (0-100) tiap pegawai aktif, simpan per baris.
-2. **Penilaian**: tinjau hasilnya, termasuk kolom Talent pool. **Nilai Kompetensi** menampilkan rincian per pegawai (klik nama), **Peringkat** mengurutkan pegawai, dan **Beranda** menampilkan 5 teratas dan 5 terbawah.
-3. **Penilaian > Tutup Periode**. Ditolak bila masih ada pegawai aktif tanpa nilai kinerja. **Penutupan tidak dapat dibatalkan.**
-4. **Laporan**: pilih jenis, atur filter, unduh PDF atau Excel.
+2. **Evaluasi**: tinjau hasilnya, termasuk kolom Kategori. **Nilai Kompetensi** menampilkan rincian per pegawai (klik nama), dan **Beranda** menampilkan 5 teratas dan 5 terbawah.
+3. **Evaluasi > Tutup Periode**. Ditolak bila masih ada pegawai aktif tanpa nilai kinerja. **Penutupan tidak dapat dibatalkan.**
+4. **Rekap Nilai**: tabel semua periode seperti lembar REKAP_NILAI, bisa disaring dan diunduh. Laporan data pegawai dan pelatihan diunduh dari menu **Data Pegawai** dan **Data Pelatihan**.
 
 Semua menu Rekam jejak dan Penilaian juga punya tombol **Ekspor PDF** dan **Ekspor Excel** yang mengikuti filter di halaman itu. Ekspor rekam jejak hanya memuat data Diterima.

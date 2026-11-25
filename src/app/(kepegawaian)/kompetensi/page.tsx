@@ -49,7 +49,7 @@ export default async function NilaiKompetensi({
         <Table>
           <TableHeader>
             <TableRow>
-              {["No", "Nama", "Unit Kerja", "Kompetensi", "Pelatihan", "Sertifikasi", "Prestasi", "Organisasi", "Pendidikan"].map((h) => (
+              {["No", "Nama", "Jabatan", "Kompetensi", "Pelatihan", "Sertifikasi", "Prestasi", "Organisasi", "Pendidikan"].map((h) => (
                 <TableHead key={h}>{h}</TableHead>
               ))}
             </TableRow>
@@ -63,7 +63,7 @@ export default async function NilaiKompetensi({
                     {r.nama}
                   </Link>
                 </TableCell>
-                <TableCell>{r.unitKerja}</TableCell>
+                <TableCell className="min-w-40 whitespace-normal">{r.jabatan}</TableCell>
                 <TableCell className="w-56">
                   <Batang nilai={r.nilaiKompetensi} />
                 </TableCell>

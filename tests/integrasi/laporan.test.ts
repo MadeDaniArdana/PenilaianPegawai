@@ -51,6 +51,7 @@ beforeAll(async () => {
       data: { email: "kp@uti.test", passwordHash: "x".repeat(40), peran: "KEPEGAWAIAN", wajibGantiSandi: false },
     })
   ).id;
+  await db.konfigurasiPenilaian.create({ data: {} }); // selalu ada di aplikasi (dibuat seed)
   const ftik = (await db.unitKerja.create({ data: { nama: "FTIK", jenis: "FAKULTAS" } })).id;
   const pustik = (await db.unitKerja.create({ data: { nama: "PusTik", jenis: "UPT_PUSAT" } })).id;
 
@@ -107,7 +108,7 @@ describe("ekspor", () => {
   });
 
   it("menu rekam jejak dan penilaian bisa diekspor PDF dan Excel, khusus Kepegawaian", async () => {
-    const jenis = ["pendidikan", "prestasi", "organisasi", "kinerja", "penilaian", "kompetensi", "peringkat"];
+    const jenis = ["pendidikan", "prestasi", "organisasi", "kinerja", "penilaian", "kompetensi", "rekap"];
     await masuk(admin);
     for (const j of jenis) {
       for (const format of ["pdf", "xlsx"]) {

@@ -1,11 +1,13 @@
 // Menyusun isi laporan (tanpa format). Format PDF/Excel ada di src/lib/export.
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { jabatanLengkap } from "@/lib/jabatan";
 import { formatTanggal, hariIni } from "@/lib/tanggal";
 import { wherePegawai } from "@/modules/pegawai/queries";
 import { angka, LABEL_KINERJA, LABEL_POTENSI, LABEL_PREDIKAT } from "@/modules/penilaian/label";
-import { bacaUrut, peringkat, URUTAN } from "@/modules/penilaian/peringkat";
+import { peringkat } from "@/modules/penilaian/peringkat";
 import { daftarKinerja, nilaiPeriode, pilihPeriode, type BarisNilai } from "@/modules/penilaian/queries";
+import { rekapNilai } from "@/modules/penilaian/rekap";
 import { filterSchema, LABEL_STATUS } from "@/modules/pegawai/schema";
 import { KATEGORI, pelatihan } from "@/modules/pelatihan/schema";
 import { LABEL_SEMESTER } from "@/modules/periode/schema";
@@ -25,7 +27,7 @@ export type Laporan = {
 
 export const JENIS_LAPORAN = [
   "pegawai", "pelatihan", "pendidikan", "prestasi", "organisasi",
-  "kinerja", "penilaian", "kompetensi", "peringkat",
+  "kinerja", "penilaian", "kompetensi", "rekap",
 ] as const;
 export type JenisLaporan = (typeof JENIS_LAPORAN)[number];
 
@@ -65,9 +67,9 @@ async function laporanPegawai(params: Record<string, string>): Promise<Omit<Lapo
       ["Jabatan", f.jabatan],
       ["Status", f.status && LABEL_STATUS[f.status]],
     ]),
-    kolom: kolom(["No", 4], ["NIK", 12], ["NITK", 11], ["Nama", 24], ["Jabatan", 20], ["Unit Kerja", 14], ["Mulai Kerja", 10], ["Email", 24], ["Status", 8]),
+    kolom: kolom(["No", 4], ["NIK", 12], ["NITK", 11], ["Nama", 24], ["Jabatan", 30], ["Mulai Kerja", 10], ["Email", 24], ["Status", 8]),
     baris: rows.map((p, i) => [
-      String(i + 1), p.nik, p.nitk ?? "-", p.nama, p.jabatan, p.unitKerja.nama,
+      String(i + 1), p.nik, p.nitk ?? "-", p.nama, jabatanLengkap(p.jabatan, p.unitKerja.nama),
       formatTanggal(p.mulaiKerja), p.email ?? "-", LABEL_STATUS[p.status],
     ]),
   };
@@ -119,12 +121,12 @@ async function laporanRekam(slug: "pendidikan" | "prestasi" | "organisasi", para
       ["Jenis unit", f.jenisUnit && LABEL_JENIS[f.jenisUnit]],
       ["Unit kerja", await namaUnit(f.unit)],
     ]),
-    kolom: kolom(["No", 4], ["Nama", 24], ["Unit Kerja", 16], ...def.isian.map((i): [string, number] => [i.label, 18])),
-    baris: rows.map((r, i) => [String(i + 1), r.pegawai, r.unit, ...def.isian.map((x) => label(x.name, r.nilai[x.name]))]),
+    kolom: kolom(["No", 4], ["Nama", 24], ["Jabatan", 22], ...def.isian.map((i): [string, number] => [i.label, 18])),
+    baris: rows.map((r, i) => [String(i + 1), r.pegawai, r.jabatan, ...def.isian.map((x) => label(x.name, r.nilai[x.name]))]),
   };
 }
 
-type JenisNilai = "kinerja" | "penilaian" | "kompetensi" | "peringkat";
+type JenisNilai = "kinerja" | "penilaian" | "kompetensi";
 
 const total = (r: BarisNilai) => (r.adaKinerja ? angka(r.total) : "-");
 const predikat = (r: BarisNilai) => (r.adaKinerja ? LABEL_PREDIKAT[r.predikat] : "-");
@@ -134,11 +136,9 @@ async function laporanNilai(jenis: JenisNilai, params: Record<string, string>): 
   const f = z.object({ periode: opsional(z.uuid()), unit: opsional(z.uuid()) }).parse(params);
   const { periode } = await pilihPeriode(f.periode);
   const unit = await namaUnit(f.unit);
-  const urut = bacaUrut(params.urut);
   const keterangan = sebut([
     ["Periode", periode && `${periode.tahunAkademik} ${LABEL_SEMESTER[periode.semester]}`],
     ["Unit kerja", unit],
-    ["Urutan", jenis === "peringkat" ? URUTAN[urut] : undefined],
     ["Status", periode && jenis !== "kinerja" ? (periode.ditutup ? "Final (periode ditutup)" : "Sementara") : undefined],
   ]);
 
@@ -147,20 +147,20 @@ async function laporanNilai(jenis: JenisNilai, params: Record<string, string>): 
     return {
       judul: "Nilai Kinerja",
       filter: keterangan,
-      kolom: kolom(["No", 4], ["Nama", 28], ["Unit Kerja", 18], ["Ketercapaian Progja", 14], ["Kuesioner", 12]),
-      baris: rows.map((r, i) => [String(i + 1), r.nama, r.unit, r.ketercapaianProgja || "-", r.kuesioner || "-"]),
+      kolom: kolom(["No", 4], ["Nama", 28], ["Jabatan", 24], ["Ketercapaian Progja", 14], ["Kuesioner", 12]),
+      baris: rows.map((r, i) => [String(i + 1), r.nama, r.jabatan, r.ketercapaianProgja || "-", r.kuesioner || "-"]),
     };
   }
 
   const semua = (periode ? await nilaiPeriode(periode) : []).filter((r) => !f.unit || r.unitKerjaId === f.unit);
-  const dasar = (r: BarisNilai, i: number) => [String(i + 1), r.nama, r.unitKerja];
-  const awal: [string, number][] = [["No", 4], ["Nama", 24], ["Unit Kerja", 16]];
+  const dasar = (r: BarisNilai, i: number) => [String(i + 1), r.nama, r.jabatan];
+  const awal: [string, number][] = [["No", 4], ["Nama", 24], ["Jabatan", 22]];
 
   if (jenis === "penilaian") {
     return {
-      judul: "Penilaian Kinerja",
+      judul: "Evaluasi Kinerja",
       filter: keterangan,
-      kolom: kolom(...awal, ["Pendidikan", 10], ["Kompetensi", 11], ["Kinerja", 9], ["Total", 8], ["Predikat", 12], ["Talent Pool", 30]),
+      kolom: kolom(...awal, ["Pendidikan", 10], ["Kompetensi", 11], ["Kinerja", 9], ["Total", 8], ["Predikat", 12], ["Kategori", 30]),
       baris: semua.map((r, i) => [
         ...dasar(r, i),
         angka(r.nilaiPendidikan),
@@ -173,8 +173,7 @@ async function laporanNilai(jenis: JenisNilai, params: Record<string, string>): 
     };
   }
 
-  if (jenis === "kompetensi") {
-    return {
+  return {
       judul: "Nilai Kompetensi",
       filter: keterangan,
       kolom: kolom(...awal, ["Kompetensi", 11], ["Pelatihan", 10], ["Sertifikasi", 11], ["Prestasi", 9], ["Organisasi", 11], ["Pendidikan", 11]),
@@ -182,18 +181,33 @@ async function laporanNilai(jenis: JenisNilai, params: Record<string, string>): 
         ...dasar(r, i),
         ...[r.nilaiKompetensi, r.nilaiPelatihan, r.nilaiSertifikasi, r.nilaiPrestasi, r.nilaiOrganisasi, r.nilaiPendidikan].map((n) => angka(n)),
       ]),
-    };
-  }
+  };
+}
 
+/** Susunan kolom seperti lembar "REKAP_NILAI". */
+async function laporanRekap(params: Record<string, string>): Promise<Isi> {
+  const f = z.object({ periode: opsional(z.uuid()), unit: opsional(z.uuid()) }).parse(params);
+  const { baris, bobot } = await rekapNilai({ periodeId: f.periode, unitId: f.unit });
+  const periode = f.periode ? await db.periode.findUnique({ where: { id: f.periode } }) : null;
   return {
-    judul: "Peringkat Pegawai",
-    filter: keterangan,
-    kolom: kolom(["Peringkat", 8], ["Nama", 24], ["Unit Kerja", 16], ["Jabatan", 20], [URUTAN[urut], 13], ["Predikat", 12]),
-    baris: peringkat(semua, urut).map((r, i) => [
-      ...dasar(r, i),
-      r.jabatan,
-      angka(urut === "total" ? r.total : r.nilaiKompetensi),
-      predikat(r),
+    judul: "Rekapitulasi Penilaian Tenaga Kependidikan",
+    filter: sebut([
+      ["Periode", periode && `${periode.tahunAkademik} ${LABEL_SEMESTER[periode.semester]}`],
+      ["Unit kerja", await namaUnit(f.unit)],
+    ]),
+    kolom: kolom(
+      ["Tahun Akademik", 10], ["Semester", 8], ["Nama Tendik", 22], ["Jabatan", 24],
+      ["Pendidikan", 10], [`Pend. ${bobot.pendidikan}%`, 8],
+      ["Kompetensi", 11], [`Komp. ${bobot.kompetensi}%`, 8],
+      ["Kinerja", 8], [`Kin. ${bobot.kinerja}%`, 8],
+      ["Total Nilai", 8], ["Predikat", 11],
+    ),
+    baris: baris.map((r) => [
+      r.tahunAkademik, r.semester, r.nama, r.jabatan,
+      angka(r.pendidikan), angka(r.pendidikanBobot),
+      angka(r.kompetensi), angka(r.kompetensiBobot),
+      angka(r.kinerja), angka(r.kinerjaBobot),
+      angka(r.total), LABEL_PREDIKAT[r.predikat],
     ]),
   };
 }
@@ -206,6 +220,8 @@ export async function susunLaporan(jenis: JenisLaporan, params: Record<string, s
         ? await laporanPelatihan(params, pegawaiId)
         : jenis === "pendidikan" || jenis === "prestasi" || jenis === "organisasi"
           ? await laporanRekam(jenis, params)
-          : await laporanNilai(jenis, params);
+          : jenis === "rekap"
+            ? await laporanRekap(params)
+            : await laporanNilai(jenis, params);
   return { ...isi, tanggalCetak: formatTanggal(hariIni()) };
 }

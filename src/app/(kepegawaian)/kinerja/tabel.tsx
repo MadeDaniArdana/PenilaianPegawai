@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { simpanKinerjaAction } from "@/modules/kinerja/actions";
 
-type Baris = { pegawaiId: string; nama: string; unit: string; ketercapaianProgja: string; kuesioner: string };
+type Baris = { pegawaiId: string; nama: string; jabatan: string; ketercapaianProgja: string; kuesioner: string };
 
 function BarisKinerja({ periodeId, terkunci, awal }: { periodeId: string; terkunci: boolean; awal: Baris }) {
   const [progja, setProgja] = useState(awal.ketercapaianProgja);
@@ -44,7 +44,7 @@ function BarisKinerja({ periodeId, terkunci, awal }: { periodeId: string; terkun
   return (
     <TableRow className="h-11">
       <TableCell className="sticky left-0 bg-card font-medium">{awal.nama}</TableCell>
-      <TableCell>{awal.unit}</TableCell>
+      <TableCell>{awal.jabatan}</TableCell>
       <TableCell>{isian("Ketercapaian Progja", progja, setProgja)}</TableCell>
       <TableCell>{isian("Kuesioner", kuesioner, setKuesioner)}</TableCell>
       <TableCell>
@@ -70,7 +70,7 @@ export function TabelKinerja({ periodeId, terkunci, rows }: { periodeId: string;
         <TableHeader>
           <TableRow>
             <TableHead className="sticky left-0 z-10 bg-muted">Nama</TableHead>
-            <TableHead>Unit Kerja</TableHead>
+            <TableHead>Jabatan</TableHead>
             <TableHead>Ketercapaian Progja</TableHead>
             <TableHead>Kuesioner</TableHead>
             <TableHead>Aksi</TableHead>

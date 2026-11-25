@@ -11,7 +11,7 @@ Diisi bersama Kepegawaian sebelum rilis. Tulis Lulus/Gagal dan catatan.
 | 3 | Kepegawaian menerima atau menolak; yang ditolak kembali dengan catatan | Tolak satu item, perbaiki, terima | |
 | 4 | Hanya item Diterima memengaruhi nilai | Catat nilai; tambah item Draf dan Menunggu; nilai tidak berubah | |
 | 5 | Nilai satu pegawai contoh cocok dengan hitungan manual (selisih nol) | Pilih pegawai nyata, hitung manual, bandingkan | |
-| 6 | Ekspor PDF dan Excel berkop dengan filter jenis unit dan kategori pelatihan | Menu Laporan; periksa kop, alamat, tanda tangan, nomor halaman | |
+| 6 | Ekspor PDF dan Excel berkop dengan filter jenis unit dan kategori pelatihan | Menu Data Pegawai, Data Pelatihan, atau Rekap Nilai; periksa kop, alamat, tanda tangan, nomor halaman | |
 | 7 | Pegawai tidak dapat membuka data pegawai lain lewat URL atau API | Salin alamat unduhan bukti pegawai A, buka dengan akun B | |
 | 8 | Berjalan dengan satu perintah `docker compose up` | Di server baru | |
 

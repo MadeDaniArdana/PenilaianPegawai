@@ -35,7 +35,7 @@ function Daftar({ rows, urut, awal, langkah }: { rows: BarisNilai[]; urut: Urut;
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate font-medium">{r.nama}</span>
-            <span className="block truncate text-xs text-muted-foreground">{r.unitKerja}</span>
+            <span className="block truncate text-xs text-muted-foreground">{r.jabatan}</span>
           </span>
           <span className="w-2/5">
             <Batang nilai={nilaiUrut(r, urut)} />
@@ -110,10 +110,7 @@ export default async function Beranda({ searchParams }: { searchParams: Promise<
           </PilihPeriode>
           <p className="mb-3 text-muted-foreground">
             {URUTAN[urut]} {periode.ditutup ? "saat periode ditutup" : "(sementara)"}: {urutan.length} dari {semua.length}{" "}
-            pegawai diperingkat.{" "}
-            <Link className="text-primary underline" href={`/peringkat?periode=${periode.id}&urut=${urut}`}>
-              Lihat semua peringkat
-            </Link>
+            pegawai diperingkat.
           </p>
           <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
             <Kartu judul="5 Teratas" ikon={<Trophy aria-hidden className="size-5 text-amber-500" />}>

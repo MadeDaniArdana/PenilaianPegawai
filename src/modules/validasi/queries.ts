@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { jabatanLengkap } from "@/lib/jabatan";
 import { formatTanggal, hariIni } from "@/lib/tanggal";
 import { delegasi, type Item } from "./delegasi";
 import { DAFTAR_JENIS, defJenis } from "./jenis";
@@ -26,8 +27,7 @@ function keBaris(def: DefJenis, item: ItemLengkap) {
     id: item.id,
     slug: def.slug,
     pegawai: item.pegawai.nama,
-    jabatan: item.pegawai.jabatan,
-    unit: item.pegawai.unitKerja.nama,
+    jabatan: jabatanLengkap(item.pegawai.jabatan, item.pegawai.unitKerja.nama),
     status: item.status,
     catatan: item.catatanValidasi,
     diajukan: item.diajukanPada ? formatTanggal(hariIni(item.diajukanPada)) : null,

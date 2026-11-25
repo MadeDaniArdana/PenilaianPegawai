@@ -1,3 +1,4 @@
+import { jabatanLengkap } from "@/lib/jabatan";
 import { notFound } from "next/navigation";
 import { StatusPegawaiBadge } from "@/components/status-pegawai";
 import { requirePegawai } from "@/lib/rbac";
@@ -13,8 +14,7 @@ export default async function Profil() {
     ["NIK", p.nik],
     ["NITK", p.nitk ?? "-"],
     ["Nama", p.nama],
-    ["Jabatan", p.jabatan],
-    ["Unit Kerja", p.unitKerja.nama],
+    ["Jabatan", jabatanLengkap(p.jabatan, p.unitKerja.nama)],
     ["Mulai Kerja", formatTanggal(p.mulaiKerja)],
     ["Email", p.email ?? "-"],
   ];

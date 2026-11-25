@@ -8,7 +8,7 @@ test("ekspor berkop, laporan, dan matriks talent pool", async ({ page }) => {
   await expect(page).toHaveURL(/beranda/);
   mkdirSync("test-results", { recursive: true });
 
-  const semua = ["pegawai", "pelatihan", "pendidikan", "prestasi", "organisasi", "kinerja", "penilaian", "kompetensi", "peringkat"];
+  const semua = ["pegawai", "pelatihan", "pendidikan", "prestasi", "organisasi", "kinerja", "penilaian", "kompetensi", "rekap"];
   for (const jenis of semua) {
     for (const [format, awalan] of [["pdf", "%PDF"], ["xlsx", "PK"]]) {
       const res = await page.request.get(`/api/ekspor/${jenis}?format=${format}`);
@@ -25,7 +25,7 @@ test("ekspor berkop, laporan, dan matriks talent pool", async ({ page }) => {
   expect((await unduhan).suggestedFilename()).toBe("data-pegawai.xlsx");
 
   // Tombol ada di setiap menu Rekam jejak dan Penilaian, dan unduhannya jalan.
-  for (const url of ["/data/pendidikan", "/data/prestasi", "/data/organisasi", "/kinerja", "/penilaian", "/kompetensi", "/peringkat"]) {
+  for (const url of ["/data/pendidikan", "/data/prestasi", "/data/organisasi", "/kinerja", "/penilaian", "/kompetensi", "/rekap"]) {
     await page.goto(url);
     await expect(page.getByRole("link", { name: "Ekspor PDF" }), url).toBeVisible();
     const berkas = page.waitForEvent("download");
@@ -33,9 +33,12 @@ test("ekspor berkop, laporan, dan matriks talent pool", async ({ page }) => {
     expect((await berkas).suggestedFilename()).toBe(`data-${url.split("/").pop()}.xlsx`);
   }
 
-  await page.goto("/laporan?laporan=pelatihan&kategori=INTERNAL");
-  await expect(page.getByText("1 baris. Pratinjau 10 baris pertama.")).toBeVisible();
-  await expect(page.getByRole("cell", { name: "Pelayanan Prima" })).toBeVisible();
+  // Rekap nilai seperti lembar REKAP_NILAI: Andi total 40,00 pada periode yang sudah ditutup.
+  await page.goto("/rekap");
+  const andi = page.getByRole("row").filter({ hasText: "Andi E2E" });
+  await expect(andi).toContainText("2026/2027");
+  await expect(andi).toContainText("Staf TU, FTIK");
+  await expect(andi).toContainText("40,00");
 
   await page.goto("/talent-pool");
   await page.getByRole("link", { name: "Potensi Kurang / Kinerja Sangat Tinggi: 56 pegawai" }).click();

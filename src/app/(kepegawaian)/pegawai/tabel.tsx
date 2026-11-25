@@ -43,7 +43,6 @@ const KOLOM: { id: keyof BarisPegawai; label: string }[] = [
   { id: "nitk", label: "NITK" },
   { id: "nama", label: "Nama" },
   { id: "jabatan", label: "Jabatan" },
-  { id: "unit", label: "Unit Kerja" },
   { id: "mulaiKerja", label: "Mulai Kerja" },
   { id: "email", label: "Email" },
   { id: "status", label: "Status" },
@@ -68,7 +67,7 @@ export function TabelPegawai({ filter, rows, total, awalNomor, unit, sort, arah,
       id: k.id,
       header: k.label,
       cell: ({ row: { original: p } }) =>
-        k.id === "status" ? <StatusPegawaiBadge status={p.status} /> : p[k.id] || "-",
+        k.id === "status" ? <StatusPegawaiBadge status={p.status} /> : k.id === "jabatan" ? p.jabatanTampil : p[k.id] || "-",
     })),
     {
       id: "aksi",

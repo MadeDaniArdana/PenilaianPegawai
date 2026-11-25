@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { PilihPeriode } from "@/components/pilih-periode";
 import { db } from "@/lib/db";
+import { jabatanLengkap } from "@/lib/jabatan";
 import { requireRole } from "@/lib/rbac";
 import { itemSampai, muatKonfigurasi } from "@/modules/penilaian/hitung";
 import { angka } from "@/modules/penilaian/label";
@@ -75,13 +76,13 @@ export default async function RincianKompetensi({
       </Link>
       <h1 className="text-2xl font-semibold tracking-tight">{pegawai.nama}</h1>
       <p className="mb-3 text-muted-foreground">
-        {pegawai.jabatan} · {pegawai.unitKerja.nama}
+        {jabatanLengkap(pegawai.jabatan, pegawai.unitKerja.nama)}
       </p>
       <PilihPeriode action={`/kompetensi/${pegawai.id}`} pilihan={pilihan} nilai={periode.id} />
       {periode.ditutup && (
         <p className="mb-3 rounded-lg bg-yellow-50 p-3 text-yellow-900">
           Periode ini sudah ditutup. Rincian di bawah memakai data dan konfigurasi saat ini, jadi bisa berbeda dari nilai
-          final yang tersimpan di menu Penilaian.
+          final yang tersimpan di menu Evaluasi.
         </p>
       )}
       <p className="kartu mb-4 border-t-4 border-t-primary p-4">

@@ -1,3 +1,4 @@
+import { jabatanLengkap } from "@/lib/jabatan";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { formatTanggal } from "@/lib/tanggal";
@@ -41,8 +42,8 @@ export async function daftarPegawai(f: Filter) {
       nitk: p.nitk ?? "",
       nama: p.nama,
       jabatan: p.jabatan,
+      jabatanTampil: jabatanLengkap(p.jabatan, p.unitKerja.nama),
       unitKerjaId: p.unitKerjaId,
-      unit: p.unitKerja.nama,
       mulaiKerja: formatTanggal(p.mulaiKerja),
       email: p.email ?? "",
       status: p.status,

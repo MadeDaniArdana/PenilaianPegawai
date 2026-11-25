@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import type { HasilPenilaian } from "@/generated/prisma/client";
+import { jabatanLengkap } from "@/lib/jabatan";
 import { LABEL_SEMESTER } from "@/modules/periode/schema";
 import { hitungPeriode, muatKonfigurasi } from "./hitung";
 
@@ -54,7 +55,7 @@ export async function nilaiPeriode(
 ): Promise<BarisNilai[]> {
   if (!periode.ditutup) {
     const rows = await hitungPeriode(db, periode, await muatKonfigurasi(db), pegawaiId);
-    return rows.map((r) => ({ ...r, adaKinerja: !!r.kinerja }));
+    return rows.map((r) => ({ ...r, jabatan: jabatanLengkap(r.jabatan, r.unitKerja), adaKinerja: !!r.kinerja }));
   }
   const hasil = await db.hasilPenilaian.findMany({
     where: { periodeId: periode.id, pegawaiId },
@@ -65,7 +66,7 @@ export async function nilaiPeriode(
     ...(Object.fromEntries(KOLOM_ANGKA.map((k) => [k, h[k].toNumber()])) as Record<(typeof KOLOM_ANGKA)[number], number>),
     pegawaiId: h.pegawaiId,
     nama: h.pegawai.nama,
-    jabatan: h.jabatan,
+    jabatan: jabatanLengkap(h.jabatan, h.unitKerja),
     unitKerja: h.unitKerja,
     unitKerjaId: h.pegawai.unitKerjaId,
     adaKinerja: true,
@@ -85,7 +86,7 @@ export async function daftarKinerja(periodeId: string) {
   return rows.map((p) => ({
     pegawaiId: p.id,
     nama: p.nama,
-    unit: p.unitKerja.nama,
+    jabatan: jabatanLengkap(p.jabatan, p.unitKerja.nama),
     ketercapaianProgja: teks(p.kinerja[0]?.ketercapaianProgja),
     kuesioner: teks(p.kinerja[0]?.kuesioner),
   }));
