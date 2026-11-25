@@ -23,6 +23,11 @@ export async function masukAction(_: StateForm, form: FormData): Promise<StateFo
     await signIn("credentials", { email, password, redirect: false });
   } catch (e) {
     if (!(e instanceof AuthError)) throw e;
+    // Selain kredensial salah (mis. database mati) jangan disamarkan sebagai sandi salah.
+    if (e.type !== "CredentialsSignin") {
+      console.error("Login gagal karena galat server:", e.cause?.err ?? e);
+      return { email, pesan: "Server sedang bermasalah. Coba lagi atau hubungi Kepegawaian." };
+    }
     catatGagal(kunci);
     return { email, pesan: "Email atau kata sandi salah." };
   }

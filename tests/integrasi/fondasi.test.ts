@@ -1,5 +1,6 @@
 // Tes terhadap PostgreSQL sungguhan. Yang di-mock hanya lapisan Next dan pembacaan cookie sesi.
 import ExcelJS from "exceljs";
+import { AuthError } from "next-auth";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 const sesi = vi.hoisted(() => ({ nilai: null as null | { uid: string; sidik: string } }));
@@ -15,7 +16,13 @@ vi.mock("next/navigation", () => ({
     throw new Error(`REDIRECT ${url}`);
   },
 }));
-vi.mock("next-auth", () => ({ AuthError: class extends Error {} }));
+vi.mock("next-auth", () => ({
+  AuthError: class extends Error {
+    constructor(readonly type: string) {
+      super(type);
+    }
+  },
+}));
 vi.mock("@/lib/auth", () => ({
   auth: async () => sesi.nilai,
   signIn: vi.fn(),
@@ -24,10 +31,11 @@ vi.mock("@/lib/auth", () => ({
 }));
 
 import { GET as unduhTemplat } from "@/app/api/impor/templat/route";
+import { signIn } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { cocokSandi } from "@/lib/password";
 import { requirePegawai, requireRole, sesiSekarang } from "@/lib/rbac";
-import { resetSandiAction } from "@/modules/akun/actions";
+import { masukAction, resetSandiAction } from "@/modules/akun/actions";
 import { gantiSandi } from "@/modules/akun/service";
 import * as aksiPegawai from "@/modules/pegawai/actions";
 import { bacaImpor, KOLOM_IMPOR, simpanImpor } from "@/modules/pegawai/impor";
@@ -157,6 +165,18 @@ describe("otorisasi", () => {
     const log = await db.auditLog.findFirstOrThrow({ where: { aksi: "PEGAWAI_UBAH", entitasId: a } });
     expect(log).toMatchObject({ aktorId: admin, sebelum: { jabatan: "Staf TU, FTIK" }, sesudah: { jabatan: "Ka. TU" } });
     expect(JSON.stringify(await db.auditLog.findMany())).not.toContain("argon2");
+  });
+});
+
+describe("pesan login", () => {
+  it("galat server tidak disamarkan sebagai kata sandi salah", async () => {
+    const Galat = AuthError as unknown as new (type: string) => Error;
+    const coba = async (type: string) => {
+      vi.mocked(signIn).mockRejectedValueOnce(new Galat(type));
+      return (await masukAction({}, new FormData())).pesan;
+    };
+    expect(await coba("CredentialsSignin")).toBe("Email atau kata sandi salah.");
+    expect(await coba("CallbackRouteError")).toContain("Server sedang bermasalah");
   });
 });
 
