@@ -2,6 +2,7 @@
 
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useState } from "react";
+import { simpanKue } from "./kue";
 import { Menu, type ItemMenu } from "./menu";
 
 const layarKecil = () => window.matchMedia("(max-width: 767px)").matches;
@@ -11,14 +12,14 @@ const layarKecil = () => window.matchMedia("(max-width: 767px)").matches;
  * Layar kecil: ciut secara bawaan; saat diperbesar menimpa isi halaman agar isi tidak terjepit.
  * Varian CSS `ciut:` ada di globals.css.
  */
-export function Sidebar({ item, awalKecil }: { item: ItemMenu[]; awalKecil: boolean }) {
+export function Sidebar({ item, awalKecil, awalTutup }: { item: ItemMenu[]; awalKecil: boolean; awalTutup: string[] }) {
   const [kecil, setKecil] = useState(awalKecil);
   const [buka, setBuka] = useState(false);
 
   function alihkan() {
     if (layarKecil()) return setBuka(!buka);
     setKecil(!kecil);
-    document.cookie = `menu_kecil=${kecil ? 0 : 1}; path=/; max-age=31536000; samesite=lax`;
+    simpanKue("menu_kecil", kecil ? "0" : "1");
   }
 
   return (
@@ -28,26 +29,27 @@ export function Sidebar({ item, awalKecil }: { item: ItemMenu[]; awalKecil: bool
         onKeyDown={(e) => e.key === "Escape" && setBuka(false)}
         className="sticky top-0 flex h-dvh w-60 flex-col bg-sidebar text-sidebar-foreground ciut:w-16"
       >
-        <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3 ciut:justify-center ciut:px-0">
+        <div className="flex items-center gap-3 border-b border-white/10 py-3 pr-2 pl-3 ciut:flex-col ciut:gap-1 ciut:px-0">
           <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-lg bg-white text-sm font-bold text-primary">
             UTI
           </span>
-          <span className="leading-tight ciut:sr-only">
+          <span className="min-w-0 flex-1 leading-tight ciut:sr-only">
             <span className="block font-semibold text-white">Penilaian Kinerja</span>
             <span className="block text-xs">Pegawai UTI</span>
           </span>
+          <button
+            type="button"
+            onClick={alihkan}
+            className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg outline-none hover:bg-white/10 focus-visible:ring-3 focus-visible:ring-white/60"
+          >
+            <PanelLeftClose aria-hidden className="size-5 ciut:hidden" />
+            <PanelLeftOpen aria-hidden className="hidden size-5 ciut:block" />
+            {/* Nama tombol mengikuti keadaan; yang disembunyikan CSS tidak ikut dibaca. */}
+            <span className="sr-only ciut:hidden">Perkecil menu</span>
+            <span className="sr-only hidden ciut:inline">Perbesar menu</span>
+          </button>
         </div>
-        <Menu item={item} pilih={() => setBuka(false)} />
-        <button
-          type="button"
-          onClick={alihkan}
-          className="flex min-h-12 cursor-pointer items-center gap-3 border-t border-white/10 px-6 outline-none hover:bg-white/10 focus-visible:ring-3 focus-visible:ring-white/60 focus-visible:ring-inset ciut:justify-center ciut:px-0"
-        >
-          <PanelLeftClose aria-hidden className="size-5 shrink-0 ciut:hidden" />
-          <PanelLeftOpen aria-hidden className="hidden size-5 shrink-0 ciut:block" />
-          <span className="ciut:hidden">Perkecil menu</span>
-          <span className="sr-only hidden ciut:inline">Perbesar menu</span>
-        </button>
+        <Menu item={item} awalTutup={awalTutup} pilih={() => setBuka(false)} />
       </aside>
     </div>
   );

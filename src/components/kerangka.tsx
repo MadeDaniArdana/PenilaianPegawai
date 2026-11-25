@@ -40,10 +40,12 @@ const MENU: Record<Sesi["peran"], ItemMenu[]> = {
 export async function Kerangka({ sesi, children }: { sesi: Sesi; children: React.ReactNode }) {
   const menunggu = sesi.peran === "KEPEGAWAIAN" ? await jumlahMenunggu() : 0;
   const menu = MENU[sesi.peran].map((m) => (m.href === "/validasi" ? { ...m, jumlah: menunggu } : m));
-  const awalKecil = (await cookies()).get("menu_kecil")?.value === "1";
+  const kue = await cookies();
+  const awalKecil = kue.get("menu_kecil")?.value === "1";
+  const awalTutup = kue.get("menu_tutup")?.value.split("|").filter(Boolean) ?? [];
   return (
     <div className="flex min-h-screen">
-      <Sidebar item={menu} awalKecil={awalKecil} />
+      <Sidebar item={menu} awalKecil={awalKecil} awalTutup={awalTutup} />
 
       <div className="min-w-0 flex-1">
         <header className="sticky top-0 z-30 flex flex-wrap items-center justify-end gap-x-4 gap-y-1 border-b bg-card px-4 py-2 md:px-6">

@@ -1,11 +1,13 @@
 "use client";
 
 import {
-  Award, BookOpen, Building2, CalendarDays, CheckCircle2, ClipboardList, FileText, Gauge,
+  Award, BookOpen, Building2, CalendarDays, CheckCircle2, ChevronDown, ClipboardList, FileText, Gauge,
   GraduationCap, Home, Medal, SlidersHorizontal, Sparkles, Trophy, User, Users,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
+import { simpanKue } from "./kue";
 
 // Ikon di sini karena komponen fungsi tidak bisa dikirim dari server ke client.
 const IKON: Record<string, typeof Home> = {
@@ -32,41 +34,82 @@ const IKON: Record<string, typeof Home> = {
 
 export type ItemMenu = { href: string; label: string; grup?: string; jumlah?: number };
 
-export function Menu({ item, pilih }: { item: ItemMenu[]; pilih: () => void }) {
+type Grup = { nama?: string; isi: ItemMenu[] };
+
+/** Item tanpa `grup` ikut kelompok sebelumnya; yang sebelum kelompok pertama selalu terlihat. */
+function kelompokkan(item: ItemMenu[]) {
+  const hasil: Grup[] = [];
+  for (const m of item) {
+    if (m.grup || !hasil.length) hasil.push({ nama: m.grup, isi: [] });
+    hasil.at(-1)!.isi.push(m);
+  }
+  return hasil;
+}
+
+export function Menu({ item, awalTutup, pilih }: { item: ItemMenu[]; awalTutup: string[]; pilih: () => void }) {
   const path = usePathname();
+  const [tutup, setTutup] = useState(awalTutup);
+  const aktif = (m: ItemMenu) => path === m.href || path.startsWith(`${m.href}/`);
+
+  function alihkan(nama: string) {
+    const baru = tutup.includes(nama) ? tutup.filter((x) => x !== nama) : [...tutup, nama];
+    setTutup(baru);
+    simpanKue("menu_tutup", baru.join("|"));
+  }
+
   return (
     <nav
       aria-label="Menu utama"
-      onClick={pilih}
       className="flex min-h-0 flex-1 flex-col gap-1 overflow-x-hidden overflow-y-auto p-3 [scrollbar-width:none] ciut:px-2"
     >
-      {item.map((m) => {
-        const aktif = path === m.href || path.startsWith(`${m.href}/`);
-        const Ikon = IKON[m.href] ?? Home;
+      {kelompokkan(item).map(({ nama, isi }) => {
+        const tertutup = !!nama && tutup.includes(nama);
         return (
-          <div key={m.href} className="contents">
-            {m.grup && (
-              <p className="shrink-0 px-3 pt-3 pb-1 text-[0.7rem] font-semibold tracking-wider text-sidebar-foreground/60 uppercase ciut:mx-2 ciut:my-1 ciut:h-px ciut:overflow-hidden ciut:bg-white/20 ciut:p-0 ciut:text-transparent">
-                {m.grup}
-              </p>
+          <div key={nama ?? ""} className="flex shrink-0 flex-col gap-1">
+            {nama && (
+              <>
+                {/* Mode ikon: judul diganti garis pemisah dan semua item tetap terlihat. */}
+                <span aria-hidden className="mx-2 my-1 hidden h-px bg-white/20 ciut:block" />
+                <button
+                  type="button"
+                  aria-expanded={!tertutup}
+                  onClick={() => alihkan(nama)}
+                  className={`mt-2 flex min-h-9 cursor-pointer items-center justify-between rounded-lg px-3 text-[0.7rem] font-semibold tracking-wider uppercase outline-none hover:bg-white/10 focus-visible:ring-3 focus-visible:ring-white/60 ciut:hidden ${
+                    // Kelompok tertutup yang memuat halaman sekarang ditandai agar posisi tidak hilang.
+                    tertutup && isi.some(aktif) ? "bg-white/10 text-white" : "text-sidebar-foreground/70"
+                  }`}
+                >
+                  {nama}
+                  <ChevronDown aria-hidden className={`size-4 transition-transform ${tertutup ? "-rotate-90" : ""}`} />
+                </button>
+              </>
             )}
-            <Link
-              href={m.href}
-              aria-current={aktif ? "page" : undefined}
-              aria-label={m.jumlah ? `${m.label} (${m.jumlah})` : undefined}
-              title={m.label}
-              className={`relative flex min-h-11 shrink-0 items-center gap-3 rounded-lg px-3 ciut:justify-center ciut:px-0 outline-none focus-visible:ring-3 focus-visible:ring-white/60 md:min-h-9 ${
-                aktif ? "bg-white font-semibold text-primary shadow-sm" : "text-sidebar-foreground hover:bg-white/10"
-              }`}
-            >
-              <Ikon aria-hidden className="size-4 shrink-0" />
-              <span className="ciut:sr-only">{m.label}</span>
-              {!!m.jumlah && (
-                <span aria-hidden className="ml-auto rounded-full bg-amber-400 px-2 text-xs font-bold text-slate-900 ciut:absolute ciut:top-0 ciut:right-0 ciut:px-1.5">
-                  {m.jumlah}
-                </span>
-              )}
-            </Link>
+            <div className={tertutup ? "hidden flex-col gap-1 ciut:flex" : "flex flex-col gap-1"}>
+              {isi.map((m) => {
+                const Ikon = IKON[m.href] ?? Home;
+                return (
+                  <Link
+                    key={m.href}
+                    href={m.href}
+                    onClick={pilih}
+                    aria-current={aktif(m) ? "page" : undefined}
+                    aria-label={m.jumlah ? `${m.label} (${m.jumlah})` : undefined}
+                    title={m.label}
+                    className={`relative flex min-h-11 shrink-0 items-center gap-3 rounded-lg px-3 outline-none focus-visible:ring-3 focus-visible:ring-white/60 md:min-h-9 ciut:justify-center ciut:px-0 ${
+                      aktif(m) ? "bg-white font-semibold text-primary shadow-sm" : "text-sidebar-foreground hover:bg-white/10"
+                    }`}
+                  >
+                    <Ikon aria-hidden className="size-4 shrink-0" />
+                    <span className="ciut:sr-only">{m.label}</span>
+                    {!!m.jumlah && (
+                      <span aria-hidden className="ml-auto rounded-full bg-amber-400 px-2 text-xs font-bold text-slate-900 ciut:absolute ciut:top-0 ciut:right-0 ciut:px-1.5">
+                        {m.jumlah}
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
           </div>
         );
       })}
