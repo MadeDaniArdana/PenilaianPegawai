@@ -19,6 +19,8 @@ const MENU = {
     { href: "/data/organisasi", label: "Organisasi" },
     { href: "/kinerja", label: "Kinerja" },
     { href: "/penilaian", label: "Penilaian" },
+    { href: "/talent-pool", label: "Talent Pool" },
+    { href: "/laporan", label: "Laporan" },
     { href: "/konfigurasi/periode", label: "Periode" },
     { href: "/konfigurasi/penilaian", label: "Skor dan Bobot" },
     { href: "/konfigurasi/unit-kerja", label: "Unit Kerja" },

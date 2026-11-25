@@ -9,6 +9,7 @@ import { selectClass } from "@/components/field";
 import { FormPanel, type Isian } from "@/components/form-panel";
 import { Konfirmasi } from "@/components/konfirmasi";
 import { StatusPegawaiBadge } from "@/components/status-pegawai";
+import { TombolEkspor } from "@/components/tombol-ekspor";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -127,6 +128,7 @@ export function TabelPegawai({ filter, rows, total, awalNomor, unit, sort, arah,
     <>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold">Data Pegawai</h1>
+        <TombolEkspor jenis="pegawai" query={query} />
         <Button asChild variant="outline" size="lg">
           <Link href="/pegawai/impor">Impor Excel</Link>
         </Button>

@@ -5,7 +5,11 @@ import { inputClass, selectClass } from "@/components/field";
 import { DaftarRekam } from "@/components/rekam/daftar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { TombolEkspor } from "@/components/tombol-ekspor";
 import { requireRole } from "@/lib/rbac";
+import { daftarPeriode } from "@/modules/periode/queries";
+import { LABEL_SEMESTER } from "@/modules/periode/schema";
+import { LABEL_JENIS } from "@/modules/unit-kerja/schema";
 import { daftarUnit } from "@/modules/unit-kerja/service";
 import { cariJenis } from "@/modules/validasi/jenis";
 import { PER_HALAMAN_REKAM, pilihanPeserta, rekamSemua } from "@/modules/validasi/queries";
@@ -32,11 +36,21 @@ export default async function DataRekam({
       unit: z.uuid().optional().catch(undefined),
       kategori: sah(opsi("kategori")),
       level: sah(opsi("level")),
+      jenisUnit: sah(LABEL_JENIS),
+      jenisPelatihan: z.string().trim().max(150).optional().catch(undefined),
+      periode: z.uuid().optional().catch(undefined),
       hal: z.coerce.number().int().min(1).max(10_000).catch(1),
     })
     .parse(await searchParams);
 
-  const [{ rows, total }, unit, peserta] = await Promise.all([rekamSemua(def.slug, f), daftarUnit(), pilihanPeserta()]);
+  const periode = await daftarPeriode();
+  const rentang = periode.find((x) => x.id === f.periode);
+  const [{ rows, total }, unit, peserta] = await Promise.all([
+    rekamSemua(def.slug, { ...f, rentang }, f.hal),
+    daftarUnit(),
+    pilihanPeserta(),
+  ]);
+  const pelatihan = def.slug === "pelatihan";
   const jumlahHalaman = Math.max(1, Math.ceil(total / PER_HALAMAN_REKAM));
   const keHalaman = (hal: number) => {
     const q = new URLSearchParams(
@@ -47,7 +61,11 @@ export default async function DataRekam({
 
   const pilihan = [
     { name: "status", label: "Status", nilai: f.status, opsi: kunci(LABEL_STATUS_VALIDASI).map((s) => [s, LABEL_STATUS_VALIDASI[s]]) },
+    { name: "jenisUnit", label: "Jenis Unit", nilai: f.jenisUnit, opsi: Object.entries(LABEL_JENIS) },
     { name: "unit", label: "Unit Kerja", nilai: f.unit, opsi: unit.map((u) => [u.id, u.nama]) },
+    ...(pelatihan
+      ? [{ name: "periode", label: "Periode", nilai: f.periode, opsi: periode.map((x) => [x.id, `${x.tahunAkademik} ${LABEL_SEMESTER[x.semester]}`]) }]
+      : []),
     ...(["kategori", "level"] as const).flatMap((nama) => {
       const o = opsi(nama);
       return o ? [{ name: nama, label: nama === "kategori" ? "Kategori" : "Level", nilai: f[nama], opsi: Object.entries(o) }] : [];
@@ -56,7 +74,11 @@ export default async function DataRekam({
 
   return (
     <>
-      <h1 className="mb-3 text-xl font-semibold">Data {def.label}</h1>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <h1 className="mr-auto text-xl font-semibold">Data {def.label}</h1>
+        {pelatihan && <TombolEkspor jenis="pelatihan" query={keHalaman(1).split("?")[1] ?? ""} />}
+      </div>
+      {pelatihan && <p className="mb-2 text-muted-foreground">Ekspor memakai filter di bawah dan hanya memuat data Diterima.</p>}
       <form key={keHalaman(1)} action={`/data/${def.slug}`} className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
         <Input name="q" aria-label="Cari peserta atau nama" placeholder="Cari peserta atau nama..." defaultValue={f.q} className={inputClass} />
         {pilihan.map((p) => (
@@ -69,6 +91,9 @@ export default async function DataRekam({
             ))}
           </select>
         ))}
+        {pelatihan && (
+          <Input name="jenisPelatihan" aria-label="Jenis pelatihan" placeholder="Jenis pelatihan..." defaultValue={f.jenisPelatihan} className={inputClass} />
+        )}
         <div className="flex gap-2">
           <Button size="lg" className="h-11 sm:h-9">
             Terapkan

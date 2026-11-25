@@ -52,16 +52,33 @@ export function rekamMilik(slug: string, pegawaiId: string) {
 
 export const PER_HALAMAN_REKAM = 25;
 
-export type FilterRekam = { q?: string; status?: string; unit?: string; kategori?: string; level?: string; hal: number };
+export type FilterRekam = {
+  q?: string;
+  status?: string;
+  unit?: string;
+  jenisUnit?: string;
+  kategori?: string;
+  level?: string;
+  jenisPelatihan?: string;
+  /** Rentang periode terpilih (khusus pelatihan). */
+  rentang?: { mulai: Date; selesai: Date };
+};
 
-export async function rekamSemua(slug: string, f: FilterRekam) {
-  const def = defJenis(slug);
+/** Satu pembangun filter untuk daftar dan ekspor, supaya hasilnya sama. */
+export function whereRekam(def: DefJenis, f: FilterRekam) {
   const kolomJudul = def.slug === "pendidikan" ? "jurusan" : "nama";
-  const where = {
-    pegawai: { dihapusPada: null, unitKerjaId: f.unit },
+  const pelatihan = def.slug === "pelatihan";
+  return {
+    pegawai: { dihapusPada: null, unitKerjaId: f.unit, unitKerja: f.jenisUnit ? { jenis: f.jenisUnit } : undefined },
     status: f.status,
-    ...(def.slug === "pelatihan" ? { kategori: f.kategori } : {}),
-    ...(def.slug === "pelatihan" || def.slug === "prestasi" ? { level: f.level } : {}),
+    ...(pelatihan
+      ? {
+          kategori: f.kategori,
+          jenis: f.jenisPelatihan ? { contains: f.jenisPelatihan, mode: "insensitive" } : undefined,
+          tanggalMulai: f.rentang ? { gte: f.rentang.mulai, lte: f.rentang.selesai } : undefined,
+        }
+      : {}),
+    ...(pelatihan || def.slug === "prestasi" ? { level: f.level } : {}),
     ...(f.q
       ? {
           OR: [
@@ -71,12 +88,17 @@ export async function rekamSemua(slug: string, f: FilterRekam) {
         }
       : {}),
   };
+}
+
+export async function rekamSemua(slug: string, f: FilterRekam, hal: number) {
+  const def = defJenis(slug);
+  const where = whereRekam(def, f);
   const [total, rows] = await Promise.all([
     delegasi(db, def).count({ where }),
     ambilBaris(def, {
       where,
       orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-      skip: (f.hal - 1) * PER_HALAMAN_REKAM,
+      skip: (hal - 1) * PER_HALAMAN_REKAM,
       take: PER_HALAMAN_REKAM,
     }),
   ]);

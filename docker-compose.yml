@@ -46,6 +46,8 @@ services:
       APP_URL: ${APP_URL}
       UPLOAD_DIR: /data/bukti
       MAX_UPLOAD_MB: "5"
+      KOP_ALAMAT: ${KOP_ALAMAT:-}
+      KOP_NAMA_KEPALA: ${KOP_NAMA_KEPALA:-}
       TZ: Asia/Jakarta
     volumes:
       - bukti:/data/bukti

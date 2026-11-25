@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { DaftarRekam } from "@/components/rekam/daftar";
+import { TombolEkspor } from "@/components/tombol-ekspor";
 import { requirePegawai } from "@/lib/rbac";
 import { cariJenis, DAFTAR_JENIS } from "@/modules/validasi/jenis";
 import { rekamMilik } from "@/modules/validasi/queries";
@@ -30,6 +31,12 @@ export default async function RekamJejak({
           </Link>
         ))}
       </nav>
+      {def.slug === "pelatihan" && (
+        <div className="mb-2 flex items-center justify-end gap-2">
+          <span className="text-muted-foreground">Data Diterima milik Anda:</span>
+          <TombolEkspor jenis="pelatihan" query="" />
+        </div>
+      )}
       <DaftarRekam
         key={`${def.slug}-${tambah ?? ""}`}
         slug={def.slug}
