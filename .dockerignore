@@ -1,0 +1,11 @@
+node_modules
+.next
+.git
+.env
+.env.*
+Document Pendukung
+tests
+test-results
+playwright-report
+src/generated
+data

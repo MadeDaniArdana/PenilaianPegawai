@@ -1,0 +1,515 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql" // URL ada di prisma.config.ts (Prisma 7)
+}
+
+// ---------- ENUM ----------
+
+enum Peran {
+  KEPEGAWAIAN
+  PEGAWAI
+}
+
+enum StatusPegawai {
+  AKTIF
+  NONAKTIF
+  RESIGN
+}
+
+enum JenisUnitKerja {
+  FAKULTAS
+  BIRO_BAGIAN
+  LEMBAGA
+  UPT_PUSAT
+  PIMPINAN
+}
+
+enum Semester {
+  GANJIL
+  GENAP
+}
+
+enum JenjangPendidikan {
+  SMA
+  D1
+  D2
+  D3
+  D4
+  S1
+  S2
+  S3
+}
+
+enum KategoriPelatihan {
+  INTERNAL
+  EKSTERNAL
+  SERTIFIKASI_KOMPETENSI
+}
+
+enum LevelKegiatan {
+  LOKAL
+  REGIONAL
+  NASIONAL
+  INTERNASIONAL
+}
+
+enum HasilPrestasi {
+  JUARA
+  PESERTA
+}
+
+enum PeranOrganisasi {
+  KETUA
+  WAKIL
+  SEKRETARIS
+  BENDAHARA
+  KOORDINATOR
+  ANGGOTA
+}
+
+enum StatusValidasi {
+  DRAF
+  MENUNGGU
+  DITERIMA
+  DITOLAK
+}
+
+enum JenisItem {
+  PENDIDIKAN
+  PELATIHAN
+  PRESTASI
+  ORGANISASI
+}
+
+enum KelompokSkor {
+  PENDIDIKAN
+  LEVEL_PELATIHAN
+  LEVEL_SERTIFIKASI
+  PRESTASI
+  ORGANISASI
+}
+
+enum Predikat {
+  KURANG_BAIK
+  CUKUP_BAIK
+  BAIK
+  SANGAT_BAIK
+}
+
+enum TingkatPotensi {
+  KURANG
+  CUKUP
+  BAIK
+  SANGAT_BAIK
+}
+
+enum TingkatKinerja {
+  RENDAH
+  SEDANG
+  TINGGI
+  SANGAT_TINGGI
+}
+
+enum KategoriTalenta {
+  SANGAT_RENDAH
+  RENDAH
+  SEDANG
+  TINGGI
+  SANGAT_TINGGI
+}
+
+enum JenisRencana {
+  PENDIDIKAN
+  PELATIHAN
+  SERTIFIKASI
+}
+
+// ---------- PEGAWAI DAN AKUN ----------
+
+model UnitKerja {
+  id      String         @id @default(uuid())
+  nama    String         @unique
+  jenis   JenisUnitKerja
+  pegawai Pegawai[]
+  riwayat RiwayatUnitKerja[]
+
+  @@index([jenis])
+  @@map("unit_kerja")
+}
+
+model Pegawai {
+  id          String        @id @default(uuid())
+  nik         String        @unique
+  nitk        String?       @unique
+  nama        String
+  jabatan     String
+  unitKerjaId String
+  unitKerja   UnitKerja     @relation(fields: [unitKerjaId], references: [id])
+  mulaiKerja  DateTime      @db.Date
+  email       String        @unique
+  status      StatusPegawai @default(AKTIF)
+  tanggalResign DateTime?   @db.Date
+  dihapusPada DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  user        User?
+  riwayatUnit RiwayatUnitKerja[]
+  pendidikan  Pendidikan[]
+  pelatihan   Pelatihan[]
+  prestasi    Prestasi[]
+  organisasi  Organisasi[]
+  kinerja     Kinerja[]
+  hasil       HasilPenilaian[]
+  kesenjangan Kesenjangan[]
+  rencana     RencanaPengembangan[]
+
+  @@index([unitKerjaId, status])
+  @@index([status])
+  @@index([nama])
+  @@map("pegawai")
+}
+
+model RiwayatUnitKerja {
+  id          String    @id @default(uuid())
+  pegawaiId   String
+  pegawai     Pegawai   @relation(fields: [pegawaiId], references: [id])
+  unitKerjaId String
+  unitKerja   UnitKerja @relation(fields: [unitKerjaId], references: [id])
+  jabatan     String
+  mulai       DateTime  @db.Date
+  selesai     DateTime? @db.Date
+
+  @@index([pegawaiId, mulai])
+  @@map("riwayat_unit_kerja")
+}
+
+model User {
+  id              String    @id @default(uuid())
+  email           String    @unique
+  passwordHash    String
+  peran           Peran
+  wajibGantiSandi Boolean   @default(true)
+  aktif           Boolean   @default(true)
+  terakhirLogin   DateTime?
+  pegawaiId       String?   @unique
+  pegawai         Pegawai?  @relation(fields: [pegawaiId], references: [id])
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  validasiPendidikan Pendidikan[]
+  validasiPelatihan  Pelatihan[]
+  validasiPrestasi   Prestasi[]
+  validasiOrganisasi Organisasi[]
+  riwayatValidasi    RiwayatValidasi[]
+  kinerjaDiinput     Kinerja[]
+  berkas             Berkas[]
+  notifikasi         Notifikasi[]
+  auditLog           AuditLog[]
+
+  @@map("pengguna")
+}
+
+// ---------- BERKAS ----------
+
+model Berkas {
+  id             String   @id @default(uuid())
+  namaAsli       String
+  mime           String
+  ukuran         Int // byte, maksimum 5 MB (5242880) dicek di aplikasi
+  path           String   @unique
+  sha256         String?
+  diunggahOlehId String
+  diunggahOleh   User     @relation(fields: [diunggahOlehId], references: [id])
+  createdAt      DateTime @default(now())
+
+  pendidikan Pendidikan[]
+  pelatihan  Pelatihan[]
+  prestasi   Prestasi[]
+  organisasi Organisasi[]
+
+  @@map("berkas")
+}
+
+// ---------- REKAM JEJAK (semua melewati validasi) ----------
+
+model Pendidikan {
+  id               String            @id @default(uuid())
+  pegawaiId        String
+  pegawai          Pegawai           @relation(fields: [pegawaiId], references: [id])
+  jenjang          JenjangPendidikan
+  jurusan          String
+  institusi        String
+  tahunLulus       Int
+  berkasId         String?
+  berkas           Berkas?           @relation(fields: [berkasId], references: [id], onDelete: SetNull)
+  status           StatusValidasi    @default(DRAF)
+  diajukanPada     DateTime?
+  divalidasiOlehId String?
+  divalidasiOleh   User?             @relation(fields: [divalidasiOlehId], references: [id], onDelete: SetNull)
+  divalidasiPada   DateTime?
+  catatanValidasi  String?           @db.Text
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@index([pegawaiId, status])
+  @@index([status])
+  @@map("pendidikan")
+}
+
+model Pelatihan {
+  id               String            @id @default(uuid())
+  pegawaiId        String
+  pegawai          Pegawai           @relation(fields: [pegawaiId], references: [id])
+  kategori         KategoriPelatihan
+  nama             String // nama atau skema pelatihan, diketik
+  jenis            String // mis. Pelayanan Prima, diketik
+  lembaga          String // penyelenggara, diketik
+  level            LevelKegiatan
+  tanggalMulai     DateTime          @db.Date
+  tanggalSelesai   DateTime?         @db.Date
+  berkasId         String?
+  berkas           Berkas?           @relation(fields: [berkasId], references: [id], onDelete: SetNull)
+  status           StatusValidasi    @default(DRAF)
+  diajukanPada     DateTime?
+  divalidasiOlehId String?
+  divalidasiOleh   User?             @relation(fields: [divalidasiOlehId], references: [id], onDelete: SetNull)
+  divalidasiPada   DateTime?
+  catatanValidasi  String?           @db.Text
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@index([pegawaiId, status])
+  @@index([kategori, level])
+  @@index([status])
+  @@index([nama])
+  @@map("pelatihan")
+}
+
+model Prestasi {
+  id               String         @id @default(uuid())
+  pegawaiId        String
+  pegawai          Pegawai        @relation(fields: [pegawaiId], references: [id])
+  nama             String
+  level            LevelKegiatan
+  hasil            HasilPrestasi
+  tahun            Int
+  berkasId         String?
+  berkas           Berkas?        @relation(fields: [berkasId], references: [id], onDelete: SetNull)
+  status           StatusValidasi @default(DRAF)
+  diajukanPada     DateTime?
+  divalidasiOlehId String?
+  divalidasiOleh   User?          @relation(fields: [divalidasiOlehId], references: [id], onDelete: SetNull)
+  divalidasiPada   DateTime?
+  catatanValidasi  String?        @db.Text
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@index([pegawaiId, status])
+  @@index([status])
+  @@map("prestasi")
+}
+
+model Organisasi {
+  id               String          @id @default(uuid())
+  pegawaiId        String
+  pegawai          Pegawai         @relation(fields: [pegawaiId], references: [id])
+  nama             String // organisasi atau kepanitiaan
+  peran            PeranOrganisasi
+  tahun            Int
+  berkasId         String?
+  berkas           Berkas?         @relation(fields: [berkasId], references: [id], onDelete: SetNull)
+  status           StatusValidasi  @default(DRAF)
+  diajukanPada     DateTime?
+  divalidasiOlehId String?
+  divalidasiOleh   User?           @relation(fields: [divalidasiOlehId], references: [id], onDelete: SetNull)
+  divalidasiPada   DateTime?
+  catatanValidasi  String?         @db.Text
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  @@index([pegawaiId, status])
+  @@index([status])
+  @@map("organisasi")
+}
+
+model RiwayatValidasi {
+  id          String         @id @default(uuid())
+  jenisItem   JenisItem
+  itemId      String // merujuk ke tabel sesuai jenisItem, tanpa foreign key
+  status      StatusValidasi
+  catatan     String?        @db.Text
+  validatorId String
+  validator   User           @relation(fields: [validatorId], references: [id])
+  createdAt   DateTime       @default(now())
+
+  @@index([jenisItem, itemId])
+  @@map("riwayat_validasi")
+}
+
+// ---------- PERIODE DAN PENILAIAN ----------
+
+model Periode {
+  id            String    @id @default(uuid())
+  tahunAkademik String // contoh: 2026/2027
+  semester      Semester
+  mulai         DateTime  @db.Date
+  selesai       DateTime  @db.Date
+  aktif         Boolean   @default(false)
+  ditutup       Boolean   @default(false)
+  ditutupPada   DateTime?
+
+  kinerja     Kinerja[]
+  hasil       HasilPenilaian[]
+  kesenjangan Kesenjangan[]
+  rencana     RencanaPengembangan[]
+
+  @@unique([tahunAkademik, semester])
+  @@map("periode")
+}
+
+model Kinerja {
+  id                 String   @id @default(uuid())
+  pegawaiId          String
+  pegawai            Pegawai  @relation(fields: [pegawaiId], references: [id])
+  periodeId          String
+  periode            Periode  @relation(fields: [periodeId], references: [id])
+  ketercapaianProgja Decimal  @db.Decimal(5, 2) // 0-100
+  kuesioner          Decimal  @db.Decimal(5, 2) // 0-100
+  catatan            String?  @db.Text
+  diinputOlehId      String
+  diinputOleh        User     @relation(fields: [diinputOlehId], references: [id])
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@unique([pegawaiId, periodeId])
+  @@map("kinerja")
+}
+
+model SkorReferensi {
+  id       String       @id @default(uuid())
+  kelompok KelompokSkor
+  kunci    String // PENDIDIKAN: S3 | LEVEL_*: NASIONAL | PRESTASI: NASIONAL:JUARA | ORGANISASI: KETUA
+  skor     Decimal      @db.Decimal(5, 2)
+
+  @@unique([kelompok, kunci])
+  @@map("skor_referensi")
+}
+
+model KonfigurasiPenilaian {
+  id               String   @id @default(uuid())
+  aktif            Boolean  @default(true)
+  bobotPendidikan  Decimal  @db.Decimal(5, 2) @default(15)
+  bobotKompetensi  Decimal  @db.Decimal(5, 2) @default(45)
+  bobotKinerja     Decimal  @db.Decimal(5, 2) @default(40)
+  bobotPelatihan   Decimal  @db.Decimal(5, 2) @default(10)
+  bobotSertifikasi Decimal  @db.Decimal(5, 2) @default(15)
+  bobotPrestasi    Decimal  @db.Decimal(5, 2) @default(10)
+  bobotOrganisasi  Decimal  @db.Decimal(5, 2) @default(10)
+  plafonPelatihan  Decimal  @db.Decimal(7, 2) @default(300)
+  plafonSertifikasi Decimal @db.Decimal(7, 2) @default(300)
+  plafonPrestasi   Decimal  @db.Decimal(7, 2) @default(300)
+  plafonOrganisasi Decimal  @db.Decimal(7, 2) @default(300)
+  ambangCukup      Int      @default(45) // nilai < 45 = Kurang
+  ambangBaik       Int      @default(65) // 45 s.d. < 65 = Cukup
+  ambangSangatBaik Int      @default(85) // 65 s.d. < 85 = Baik; 85 ke atas = Sangat Baik
+  createdAt        DateTime @default(now())
+
+  @@map("konfigurasi_penilaian")
+}
+
+model HasilPenilaian {
+  id                 String          @id @default(uuid())
+  pegawaiId          String
+  pegawai            Pegawai         @relation(fields: [pegawaiId], references: [id])
+  periodeId          String
+  periode            Periode         @relation(fields: [periodeId], references: [id])
+  jabatan            String // salinan saat periode ditutup
+  unitKerja          String // salinan saat periode ditutup
+  nilaiPendidikan    Decimal         @db.Decimal(5, 2)
+  nilaiPelatihan     Decimal         @db.Decimal(5, 2)
+  nilaiSertifikasi   Decimal         @db.Decimal(5, 2)
+  nilaiPrestasi      Decimal         @db.Decimal(5, 2)
+  nilaiOrganisasi    Decimal         @db.Decimal(5, 2)
+  nilaiKompetensi    Decimal         @db.Decimal(5, 2)
+  nilaiKinerja       Decimal         @db.Decimal(5, 2)
+  total              Decimal         @db.Decimal(5, 2)
+  predikat           Predikat
+  potensi            Decimal         @db.Decimal(5, 2)
+  tingkatPotensi     TingkatPotensi
+  tingkatKinerja     TingkatKinerja
+  kategoriTalenta    KategoriTalenta
+  konfigurasiSnapshot Json // bobot, plafon, skor referensi yang dipakai
+  dihitungPada       DateTime        @default(now())
+
+  @@unique([pegawaiId, periodeId])
+  @@index([periodeId, kategoriTalenta])
+  @@map("hasil_penilaian")
+}
+
+model Kesenjangan {
+  id          String  @id @default(uuid())
+  pegawaiId   String
+  pegawai     Pegawai @relation(fields: [pegawaiId], references: [id])
+  periodeId   String
+  periode     Periode @relation(fields: [periodeId], references: [id])
+  pendidikan  String? @db.Text
+  kompetensi  String? @db.Text
+  kinerja     String? @db.Text
+  langkah     String? @db.Text
+
+  @@unique([pegawaiId, periodeId])
+  @@map("kesenjangan")
+}
+
+model RencanaPengembangan {
+  id        String       @id @default(uuid())
+  pegawaiId String
+  pegawai   Pegawai      @relation(fields: [pegawaiId], references: [id])
+  periodeId String
+  periode   Periode      @relation(fields: [periodeId], references: [id])
+  jenis     JenisRencana
+  langkah   String       @db.Text
+  rencanaWaktu String? // mis. Mei - Juni 2027
+  tercapai  Boolean      @default(false)
+  catatan   String?      @db.Text
+
+  @@index([pegawaiId, periodeId])
+  @@map("rencana_pengembangan")
+}
+
+// ---------- PENDUKUNG ----------
+
+model Notifikasi {
+  id         String   @id @default(uuid())
+  penerimaId String
+  penerima   User     @relation(fields: [penerimaId], references: [id], onDelete: Cascade)
+  judul      String
+  isi        String?  @db.Text
+  tautan     String?
+  dibaca     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([penerimaId, dibaca])
+  @@map("notifikasi")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  aktorId   String?
+  aktor     User?    @relation(fields: [aktorId], references: [id], onDelete: SetNull)
+  aksi      String // mis. PEGAWAI_UBAH_STATUS, VALIDASI_TERIMA
+  entitas   String // nama tabel
+  entitasId String
+  sebelum   Json?
+  sesudah   Json?
+  createdAt DateTime @default(now())
+
+  @@index([entitas, entitasId])
+  @@index([createdAt])
+  @@map("audit_log")
+}
