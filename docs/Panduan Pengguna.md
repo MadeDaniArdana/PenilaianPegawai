@@ -2,7 +2,7 @@
 
 ## Masuk pertama kali
 
-1. Buka tautan sistem dari Kepegawaian, isi email dan kata sandi awal.
+1. Buka tautan sistem dari Kepegawaian, isi **NIK** dan kata sandi awal. (Akun Kepegawaian memakai email.)
 2. Buat kata sandi baru (minimal 10 karakter).
 3. Lupa kata sandi: hubungi Kepegawaian.
 

@@ -1,5 +1,6 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
+import { cariAkun } from "@/lib/cari-akun";
 import { db } from "@/lib/db";
 import { cocokSandi } from "@/lib/password";
 
@@ -11,11 +12,10 @@ export const { auth, signIn, signOut } = NextAuth({
   pages: { signIn: "/login" },
   providers: [
     Credentials({
-      credentials: { email: {}, password: {} },
+      credentials: { identitas: {}, password: {} },
       async authorize(c) {
-        const email = String(c?.email ?? "").trim().toLowerCase();
         const password = String(c?.password ?? "");
-        const user = await db.user.findUnique({ where: { email }, include: { pegawai: true } });
+        const user = await cariAkun(String(c?.identitas ?? ""));
         if (!user || !user.aktif || user.pegawai?.dihapusPada) return null;
         if (!(await cocokSandi(user.passwordHash, password))) return null;
         await db.user.update({ where: { id: user.id }, data: { terakhirLogin: new Date() } });

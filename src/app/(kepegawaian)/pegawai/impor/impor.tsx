@@ -9,14 +9,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { pratinjauImporAction, simpanImporAction } from "@/modules/pegawai/actions";
 
 type Baris = { baris: number; isi: Record<string, string>; galat: string[] };
-type Akun = { nik: string; nama: string; email: string; sandi: string };
+type Akun = { nik: string; nama: string; sandi: string };
 
 const KOLOM = ["NIK", "NITK", "Nama", "Jabatan", "Unit Kerja", "Mulai Kerja", "Email", "Status"];
 
 function unduhCsv(akun: Akun[]) {
   // Awalan ' mencegah isi sel dijalankan sebagai rumus saat dibuka di Excel.
   const sel = (v: string) => `"${(/^[=+\-@\t\r]/.test(v) ? `'${v}` : v).replaceAll('"', '""')}"`;
-  const isi = [["NIK", "Nama", "Email", "Kata Sandi Awal"], ...akun.map((a) => [a.nik, a.nama, a.email, a.sandi])]
+  const isi = [["NIK (untuk masuk)", "Nama", "Kata Sandi Awal"], ...akun.map((a) => [a.nik, a.nama, a.sandi])]
     .map((r) => r.map(sel).join(","))
     .join("\r\n");
   const url = URL.createObjectURL(new Blob(["﻿" + isi], { type: "text/csv;charset=utf-8" }));

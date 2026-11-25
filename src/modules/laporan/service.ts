@@ -68,7 +68,7 @@ async function laporanPegawai(params: Record<string, string>): Promise<Omit<Lapo
     kolom: kolom(["No", 4], ["NIK", 12], ["NITK", 11], ["Nama", 24], ["Jabatan", 20], ["Unit Kerja", 14], ["Mulai Kerja", 10], ["Email", 24], ["Status", 8]),
     baris: rows.map((p, i) => [
       String(i + 1), p.nik, p.nitk ?? "-", p.nama, p.jabatan, p.unitKerja.nama,
-      formatTanggal(p.mulaiKerja), p.email, LABEL_STATUS[p.status],
+      formatTanggal(p.mulaiKerja), p.email ?? "-", LABEL_STATUS[p.status],
     ]),
   };
 }

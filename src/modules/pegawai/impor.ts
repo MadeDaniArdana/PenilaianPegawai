@@ -12,7 +12,7 @@ export const MAKS_BARIS_IMPOR = 2000;
 
 export const KOLOM_IMPOR = ["NIK", "NITK", "Nama", "Jabatan", "Unit Kerja", "Mulai Kerja", "Email", "Status"] as const;
 type Kolom = (typeof KOLOM_IMPOR)[number];
-const WAJIB: Kolom[] = ["NIK", "Nama", "Jabatan", "Unit Kerja", "Mulai Kerja", "Email"];
+const WAJIB: Kolom[] = ["NIK", "Nama", "Jabatan", "Unit Kerja", "Mulai Kerja"];
 
 // Judul kolom lain yang dipakai spreadsheet lama.
 const ALIAS_KOLOM: Record<string, Kolom> = { "alamat email": "Email", "e-mail": "Email", "tmt": "Mulai Kerja" };
@@ -112,7 +112,7 @@ export async function bacaImpor(berkas: ArrayBuffer): Promise<BarisImpor[]> {
   const terpakai = {
     nik: new Set(pegawai.map((p) => p.nik)),
     nitk: new Set(pegawai.flatMap((p) => (p.nitk ? [p.nitk] : []))),
-    email: new Set([...pegawai.map((p) => p.email), ...pengguna.map((u) => u.email)]),
+    email: new Set([...pegawai, ...pengguna].flatMap((x) => (x.email ? [x.email] : []))),
   };
   const diBerkas = { nik: new Map<string, number>(), nitk: new Map<string, number>(), email: new Map<string, number>() };
 
@@ -195,7 +195,7 @@ export async function simpanImpor(berkas: ArrayBuffer, aktorId: string) {
   );
 
   return {
-    akun: akun.map((a) => ({ nik: a.data.nik, nama: a.data.nama, email: a.data.email, sandi: a.sandi })),
+    akun: akun.map((a) => ({ nik: a.data.nik, nama: a.data.nama, sandi: a.sandi })),
     dilewati: baris.length - akun.length,
   };
 }

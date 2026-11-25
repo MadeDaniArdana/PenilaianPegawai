@@ -32,6 +32,7 @@ vi.mock("@/lib/auth", () => ({
 
 import { GET as unduhTemplat } from "@/app/api/impor/templat/route";
 import { signIn } from "@/lib/auth";
+import { cariAkun } from "@/lib/cari-akun";
 import { db } from "@/lib/db";
 import { cocokSandi } from "@/lib/password";
 import { requirePegawai, requireRole, sesiSekarang } from "@/lib/rbac";
@@ -168,6 +169,19 @@ describe("otorisasi", () => {
   });
 });
 
+describe("pengenal login", () => {
+  it("pegawai memakai NIK (email boleh kosong), Kepegawaian memakai email", async () => {
+    await tambahPegawai(data(600, { email: "" }), admin);
+    await tambahPegawai(data(601, { email: "" }), admin); // dua email kosong tidak dianggap ganda
+    const akun = await cariAkun(" NIK600 ");
+    expect(akun).toMatchObject({ email: null, peran: "PEGAWAI" });
+    expect((await cariAkun("KP@uti.test"))?.peran).toBe("KEPEGAWAIAN");
+    await tambahPegawai(data(602, { email: "p602@uti.test" }), admin);
+    expect(await cariAkun("p602@uti.test")).toBeNull(); // email pegawai bukan pengenal login
+    expect(await cariAkun("")).toBeNull();
+  });
+});
+
 describe("pesan login", () => {
   it("galat server tidak disamarkan sebagai kata sandi salah", async () => {
     const Galat = AuthError as unknown as new (type: string) => Error;
@@ -175,7 +189,7 @@ describe("pesan login", () => {
       vi.mocked(signIn).mockRejectedValueOnce(new Galat(type));
       return (await masukAction({}, new FormData())).pesan;
     };
-    expect(await coba("CredentialsSignin")).toBe("Email atau kata sandi salah.");
+    expect(await coba("CredentialsSignin")).toBe("NIK/email atau kata sandi salah.");
     expect(await coba("CallbackRouteError")).toContain("Server sedang bermasalah");
   });
 });
@@ -219,7 +233,7 @@ describe("impor Excel", () => {
     expect(await db.pegawai.count({ where: { nik: { startsWith: "IMP" } } })).toBe(55);
     const u = await db.user.findUniqueOrThrow({ where: { email: "imp7@uti.test" } });
     expect(u).toMatchObject({ peran: "PEGAWAI", wajibGantiSandi: true, aktif: true });
-    expect(await cocokSandi(u.passwordHash, hasil.akun.find((x) => x.email === u.email)!.sandi)).toBe(true);
+    expect(await cocokSandi(u.passwordHash, hasil.akun.find((x) => x.nik === "IMP7")!.sandi)).toBe(true);
   });
 
   it("sel gabungan kosong, hyperlink, dan rumus tidak membuat galat server", async () => {

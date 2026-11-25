@@ -150,7 +150,7 @@ model Pegawai {
   unitKerjaId String
   unitKerja   UnitKerja     @relation(fields: [unitKerjaId], references: [id])
   mulaiKerja  DateTime      @db.Date
-  email       String        @unique
+  email       String?       @unique // opsional; pegawai masuk dengan NIK
   status      StatusPegawai @default(AKTIF)
   tanggalResign DateTime?   @db.Date
   dihapusPada DateTime?
@@ -190,7 +190,7 @@ model RiwayatUnitKerja {
 
 model User {
   id              String    @id @default(uuid())
-  email           String    @unique
+  email           String?   @unique // wajib hanya untuk Kepegawaian
   passwordHash    String
   peran           Peran
   wajibGantiSandi Boolean   @default(true)

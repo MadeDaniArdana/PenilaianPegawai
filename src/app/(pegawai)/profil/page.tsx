@@ -16,7 +16,7 @@ export default async function Profil() {
     ["Jabatan", p.jabatan],
     ["Unit Kerja", p.unitKerja.nama],
     ["Mulai Kerja", formatTanggal(p.mulaiKerja)],
-    ["Email", p.email],
+    ["Email", p.email ?? "-"],
   ];
 
   return (

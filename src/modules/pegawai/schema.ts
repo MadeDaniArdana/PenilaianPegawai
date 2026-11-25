@@ -18,7 +18,11 @@ export const pegawaiSchema = z.object({
   jabatan: teks("Jabatan"),
   unitKerjaId: z.uuid("Unit kerja wajib dipilih."),
   mulaiKerja: tanggal("Mulai kerja"),
-  email: z.string().trim().toLowerCase().pipe(z.email("Email tidak valid.")),
+  // Boleh kosong: pegawai masuk dengan NIK.
+  email: z.union([
+    z.string().trim().length(0).transform(() => null),
+    z.string().trim().toLowerCase().pipe(z.email("Email tidak valid.")),
+  ]),
   status: z.enum(STATUS, "Status wajib dipilih."),
 });
 

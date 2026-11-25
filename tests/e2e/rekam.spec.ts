@@ -12,7 +12,7 @@ test("kirim, tolak, perbaiki, terima", async ({ page }) => {
   page.on("console", (m) => m.type() === "error" && galatKonsol.push(m.text()));
 
   // Pegawai menambah pelatihan
-  await masuk(page, "andi@e2e.test", sandiPegawai);
+  await masuk(page, "E2E-A", sandiPegawai);
   await expect(page).toHaveURL(/saya/);
   await page.getByRole("link", { name: "+ Tambah Pelatihan" }).click();
   const form = page.getByRole("dialog");
@@ -51,7 +51,7 @@ test("kirim, tolak, perbaiki, terima", async ({ page }) => {
   await keluar(page);
 
   // Pegawai memperbaiki
-  await masuk(page, "andi@e2e.test", sandiPegawai);
+  await masuk(page, "E2E-A", sandiPegawai);
   await expect(page.getByText("1 item ditolak dan perlu diperbaiki")).toBeVisible();
   await page.locator("header summary").first().click();
   await page.getByRole("button", { name: /ditolak: Tanggal tidak sesuai/ }).click();
@@ -72,7 +72,7 @@ test("kirim, tolak, perbaiki, terima", async ({ page }) => {
   await keluar(page);
 
   // Terkunci bagi pegawai
-  await masuk(page, "andi@e2e.test", sandiPegawai);
+  await masuk(page, "E2E-A", sandiPegawai);
   await page.getByRole("link", { name: "Rekam Jejak Saya" }).click();
   await page.getByRole("link", { name: "Pelatihan dan Sertifikasi" }).click();
   await expect(page.getByText("Hubungi Kepegawaian untuk perubahan")).toBeVisible();

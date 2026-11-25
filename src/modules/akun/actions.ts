@@ -11,25 +11,25 @@ import { requireRole, requireSesi } from "@/lib/rbac";
 import { gantiSandiSchema } from "./schema";
 import { gantiSandi, resetSandiPegawai } from "./service";
 
-export type StateForm = { email?: string; pesan?: string; errors?: Record<string, string> };
+export type StateForm = { identitas?: string; pesan?: string; errors?: Record<string, string> };
 
 export async function masukAction(_: StateForm, form: FormData): Promise<StateForm> {
-  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  const identitas = String(form.get("identitas") ?? "").trim();
   const password = String(form.get("password") ?? "");
-  const kunci = `${email}|${(await headers()).get("x-forwarded-for") ?? "-"}`;
-  if (terkunci(kunci)) return { email, pesan: "Terlalu banyak percobaan. Coba lagi dalam 15 menit." };
+  const kunci = `${identitas.toLowerCase()}|${(await headers()).get("x-forwarded-for") ?? "-"}`;
+  if (terkunci(kunci)) return { identitas, pesan: "Terlalu banyak percobaan. Coba lagi dalam 15 menit." };
 
   try {
-    await signIn("credentials", { email, password, redirect: false });
+    await signIn("credentials", { identitas, password, redirect: false });
   } catch (e) {
     if (!(e instanceof AuthError)) throw e;
     // Selain kredensial salah (mis. database mati) jangan disamarkan sebagai sandi salah.
     if (e.type !== "CredentialsSignin") {
       console.error("Login gagal karena galat server:", e.cause?.err ?? e);
-      return { email, pesan: "Server sedang bermasalah. Coba lagi atau hubungi Kepegawaian." };
+      return { identitas, pesan: "Server sedang bermasalah. Coba lagi atau hubungi Kepegawaian." };
     }
     catatGagal(kunci);
-    return { email, pesan: "Email atau kata sandi salah." };
+    return { identitas, pesan: "NIK/email atau kata sandi salah." };
   }
   hapusGagal(kunci);
   redirect("/");
@@ -46,7 +46,7 @@ export async function gantiSandiAction(_: StateForm, form: FormData): Promise<St
     const v = gantiSandiSchema.parse(Object.fromEntries(form));
     await gantiSandi(sesi.userId, v.lama, v.baru);
     // Sidik sandi berubah, jadi terbitkan sesi baru.
-    await signIn("credentials", { email: sesi.email, password: v.baru, redirect: false });
+    await signIn("credentials", { identitas: sesi.login, password: v.baru, redirect: false });
   });
   if (!hasil.ok) return { pesan: hasil.pesan, errors: hasil.errors };
   redirect("/");

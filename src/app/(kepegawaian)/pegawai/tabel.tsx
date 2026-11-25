@@ -24,7 +24,7 @@ type Dialognya =
   | { jenis: "tambah" }
   | { jenis: "edit" | "hapus" | "reset"; row: BarisPegawai }
   | { jenis: "status"; row: BarisPegawai; status: BarisPegawai["status"] }
-  | { jenis: "akun"; email: string; sandi: string }
+  | { jenis: "akun"; nik: string; sandi: string }
   | null;
 
 type Props = {
@@ -120,7 +120,7 @@ export function TabelPegawai({ filter, rows, total, awalNomor, unit, sort, arah,
     { name: "jabatan", label: "Jabatan", placeholder: "mis. Ka. Tata Usaha, FTIK" },
     { name: "unitKerjaId", label: "Unit Kerja", options: unit },
     { name: "mulaiKerja", label: "Mulai Kerja", placeholder: "dd/mm/yyyy" },
-    { name: "email", label: "Email" },
+    { name: "email", label: "Email (opsional)" },
     { name: "status", label: "Status", options: STATUS.map((s) => ({ value: s, label: LABEL_STATUS[s] })) },
   ];
   const kosong = { nik: "", nitk: "", nama: "", jabatan: "", unitKerjaId: "", mulaiKerja: "", email: "", status: "AKTIF" };
@@ -197,7 +197,7 @@ export function TabelPegawai({ filter, rows, total, awalNomor, unit, sort, arah,
               : tambahPegawaiAction(v as PegawaiInput)
           }
           berhasil={(data) => {
-            if (data) setDialog({ jenis: "akun", ...(data as { email: string; sandi: string }) });
+            if (data) setDialog({ jenis: "akun", ...(data as { nik: string; sandi: string }) });
           }}
           tutup={tutup}
         />
@@ -250,8 +250,8 @@ export function TabelPegawai({ filter, rows, total, awalNomor, unit, sort, arah,
               </DialogDescription>
             </DialogHeader>
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-              <dt>Email</dt>
-              <dd className="break-all">{dialog.email}</dd>
+              <dt>NIK (untuk masuk)</dt>
+              <dd className="break-all font-mono">{dialog.nik}</dd>
               <dt>Kata sandi</dt>
               <dd className="font-mono" data-testid="sandi-sementara">
                 {dialog.sandi}

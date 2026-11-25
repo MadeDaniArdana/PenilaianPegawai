@@ -25,8 +25,9 @@ export default function Login() {
           <p className="text-muted-foreground">Universitas Teknokrat Indonesia</p>
         </div>
         <form action={action} className="kartu grid gap-4 p-6">
-          <Field id="email" label="Email">
-            <Input id="email" name="email" type="email" autoComplete="username" required defaultValue={state.email} className={inputClass} />
+          <Field id="identitas" label="NIK atau Email">
+            <Input id="identitas" name="identitas" autoComplete="username" autoCapitalize="none" spellCheck={false} required defaultValue={state.identitas} className={inputClass} />
+            <p className="text-xs text-muted-foreground">Pegawai memakai NIK. Kepegawaian memakai email.</p>
           </Field>
           <Field id="password" label="Kata sandi">
             <Input id="password" name="password" type="password" autoComplete="current-password" required className={inputClass} />

@@ -20,7 +20,7 @@ async function tambahPegawai(page: Page, nik: string, nama: string, email: strin
 
 test("login, kelola pegawai, impor, periode, dan isolasi pegawai", async ({ page }) => {
   await masuk(page, adminEmail, "salah-sekali");
-  await expect(page.getByText("Email atau kata sandi salah.")).toBeVisible();
+  await expect(page.getByText("NIK/email atau kata sandi salah.")).toBeVisible();
 
   await masuk(page, adminEmail, adminSandiAwal);
   await gantiSandi(page, adminSandiAwal, adminSandiBaru);
@@ -85,7 +85,7 @@ test("login, kelola pegawai, impor, periode, dan isolasi pegawai", async ({ page
   await keluar(page);
 
   // Pegawai A
-  await masuk(page, "andi@e2e.test", sandiA);
+  await masuk(page, "E2E-A", sandiA);
   await gantiSandi(page, sandiA, sandiPegawai);
   await expect(page).toHaveURL(/saya/);
   await page.getByRole("link", { name: "Profil Saya" }).click();
@@ -105,8 +105,8 @@ test("login, kelola pegawai, impor, periode, dan isolasi pegawai", async ({ page
   await keluar(page);
 
   // Akun nonaktif tidak bisa login; tanpa sesi diarahkan ke login
-  await masuk(page, "bunga@e2e.test", "apa-saja-123");
-  await expect(page.getByText("Email atau kata sandi salah.")).toBeVisible();
+  await masuk(page, "E2E-B", "apa-saja-123");
+  await expect(page.getByText("NIK/email atau kata sandi salah.")).toBeVisible();
   await page.goto("/pegawai");
   await expect(page).toHaveURL(/login/);
 });

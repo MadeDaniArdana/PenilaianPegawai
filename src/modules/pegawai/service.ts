@@ -7,7 +7,7 @@ import type { StatusPegawai } from "@/generated/prisma/enums";
 import type { PegawaiData } from "./schema";
 
 /** Termasuk pegawai yang sudah di-soft-delete, karena constraint unik tetap berlaku atas mereka. */
-async function pastikanUnik(tx: Tx, d: { nik?: string; nitk: string | null; email: string }, kecualiId?: string) {
+async function pastikanUnik(tx: Tx, d: { nik?: string; nitk: string | null; email: string | null }, kecualiId?: string) {
   const lain = kecualiId ? { id: { not: kecualiId } } : {};
   const sebut = (p: { nama: string; dihapusPada: Date | null }) => p.nama + (p.dihapusPada ? " (sudah dihapus)" : "");
   const errors: Record<string, string> = {};
@@ -18,7 +18,7 @@ async function pastikanUnik(tx: Tx, d: { nik?: string; nitk: string | null; emai
     const p = await tx.pegawai.findFirst({ where: { [kolom]: nilai, ...lain } });
     if (p) errors[kolom] = `${label} ini sudah dipakai oleh ${sebut(p)}.`;
   }
-  if (!errors.email) {
+  if (!errors.email && d.email) {
     const u = await tx.user.findUnique({ where: { email: d.email } });
     if (u && (!kecualiId || u.pegawaiId !== kecualiId)) errors.email = "Email ini sudah dipakai akun lain.";
   }
@@ -50,7 +50,7 @@ export async function tambahPegawai(d: PegawaiData, aktorId: string) {
   const sandi = buatSandiAwal();
   const passwordHash = await hashSandi(sandi);
   const p = await db.$transaction((tx) => simpanPegawaiBaru(tx, d, passwordHash, aktorId));
-  return { id: p.id, email: p.email, sandi };
+  return { id: p.id, nik: p.nik, sandi };
 }
 
 /** NIK tidak pernah berubah; status diubah lewat ubahStatus agar akun ikut disesuaikan. */

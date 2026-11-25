@@ -53,4 +53,4 @@ Berkas disimpan di volume `bukti` (Docker). `npm run dev` menyimpan ke `./data/b
 
 ## Impor pegawai
 
-Unduh templat di Data Pegawai > Impor Excel. Kolom: NIK, NITK (opsional), Nama, Jabatan, Unit Kerja (harus sudah terdaftar), Mulai Kerja (dd/mm/yyyy), Email, Status (kosong = Aktif). Impor hanya menambah pegawai baru. Daftar kata sandi awal hanya bisa diunduh sekali.
+Unduh templat di Data Pegawai > Impor Excel. Kolom: NIK, NITK (opsional), Nama, Jabatan, Unit Kerja (harus sudah terdaftar), Mulai Kerja (dd/mm/yyyy), Email (opsional), Status (kosong = Aktif). Pegawai masuk memakai NIK. Impor hanya menambah pegawai baru. Daftar kata sandi awal hanya bisa diunduh sekali.

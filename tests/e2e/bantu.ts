@@ -5,9 +5,9 @@ export const adminSandiAwal = process.env.SEED_ADMIN_PASSWORD!;
 export const adminSandiBaru = `${adminSandiAwal}-baru`;
 export const sandiPegawai = "sandi-pegawai-e2e";
 
-export async function masuk(page: Page, email: string, sandi: string) {
+export async function masuk(page: Page, identitas: string, sandi: string) {
   await page.goto("/login");
-  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("NIK atau Email").fill(identitas);
   await page.getByLabel("Kata sandi").fill(sandi);
   await page.getByRole("button", { name: "Masuk" }).click();
 }

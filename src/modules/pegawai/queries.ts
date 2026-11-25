@@ -44,7 +44,7 @@ export async function daftarPegawai(f: Filter) {
       unitKerjaId: p.unitKerjaId,
       unit: p.unitKerja.nama,
       mulaiKerja: formatTanggal(p.mulaiKerja),
-      email: p.email,
+      email: p.email ?? "",
       status: p.status,
     })),
   };

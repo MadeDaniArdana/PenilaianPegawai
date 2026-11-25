@@ -48,7 +48,7 @@ test("kinerja, penilaian, tutup periode, dan nilai saya", async ({ page }) => {
   await page.screenshot({ path: "test-results/penilaian.png" });
   await keluar(page);
 
-  await masuk(page, "andi@e2e.test", sandiPegawai);
+  await masuk(page, "E2E-A", sandiPegawai);
   await page.getByRole("link", { name: "Nilai Saya" }).click();
   await expect(page.getByText("Total 40,00")).toBeVisible();
   await expect(page.getByText("Potensi Kurang / Kinerja Sangat Tinggi")).toBeVisible();

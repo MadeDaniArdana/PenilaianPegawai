@@ -6,7 +6,7 @@ Diisi bersama Kepegawaian sebelum rilis. Tulis Lulus/Gagal dan catatan.
 
 | No | Kriteria | Cara menguji | Hasil |
 | --- | --- | --- | --- |
-| 1 | Seluruh pegawai TU dan PusTik terimpor; NIK unik, email tidak ganda | Impor berkas asli; cocokkan jumlah dengan daftar resmi | |
+| 1 | Seluruh pegawai TU dan PusTik terimpor; NIK unik, email (bila ada) tidak ganda | Impor berkas asli; cocokkan jumlah dengan daftar resmi | |
 | 2 | Pegawai login, menambah pelatihan berbukti 5 MB, melihat statusnya | Akun pegawai asli, sertifikat asli, dari laptop dan ponsel | |
 | 3 | Kepegawaian menerima atau menolak; yang ditolak kembali dengan catatan | Tolak satu item, perbaiki, terima | |
 | 4 | Hanya item Diterima memengaruhi nilai | Catat nilai; tambah item Draf dan Menunggu; nilai tidak berubah | |

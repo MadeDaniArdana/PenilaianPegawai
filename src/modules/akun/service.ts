@@ -17,13 +17,13 @@ export async function gantiSandi(userId: string, lama: string, baru: string) {
 
 /** Reset manual oleh Kepegawaian (FR-03). Mengembalikan sandi sementara, hanya ditampilkan sekali. */
 export async function resetSandiPegawai(pegawaiId: string, aktorId: string) {
-  const user = await db.user.findFirst({ where: { pegawaiId, pegawai: { dihapusPada: null } } });
-  if (!user) throw new GalatBisnis("Akun pegawai tidak ditemukan.");
+  const user = await db.user.findFirst({ where: { pegawaiId, pegawai: { dihapusPada: null } }, include: { pegawai: true } });
+  if (!user?.pegawai) throw new GalatBisnis("Akun pegawai tidak ditemukan.");
   const sandi = buatSandiAwal();
   const passwordHash = await hashSandi(sandi);
   await db.$transaction(async (tx) => {
     await tx.user.update({ where: { id: user.id }, data: { passwordHash, wajibGantiSandi: true } });
     await catatAudit(tx, { aktorId, aksi: "AKUN_RESET_SANDI", entitas: "pengguna", entitasId: user.id });
   });
-  return { email: user.email, sandi };
+  return { nik: user.pegawai.nik, sandi };
 }

@@ -6,7 +6,8 @@ import type { Peran } from "@/generated/prisma/enums";
 
 export type Sesi = {
   userId: string;
-  email: string;
+  /** Pengenal login: NIK untuk pegawai, email untuk Kepegawaian. */
+  login: string;
   nama: string;
   peran: Peran;
   pegawaiId: string | null;
@@ -21,7 +22,7 @@ export async function sesiSekarang(): Promise<Sesi | null> {
   if (!u || !u.aktif || u.pegawai?.dihapusPada || sidikSandi(u.passwordHash) !== s.sidik) return null;
   return {
     userId: u.id,
-    email: u.email,
+    login: u.pegawai?.nik ?? u.email ?? "",
     nama: u.pegawai?.nama ?? "Kepegawaian",
     peran: u.peran,
     pegawaiId: u.pegawaiId,
