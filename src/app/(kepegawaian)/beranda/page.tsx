@@ -2,11 +2,14 @@ import Link from "next/link";
 import { requireRole } from "@/lib/rbac";
 import { jumlahPegawaiAktif } from "@/modules/pegawai/queries";
 import { labelPeriodeAktif } from "@/modules/periode/queries";
+import { jumlahMenunggu, pegawaiBelumMengisi } from "@/modules/validasi/queries";
 
 export default async function Beranda() {
   await requireRole("KEPEGAWAIAN");
   const kartu = [
     { judul: "Pegawai aktif", isi: await jumlahPegawaiAktif(), href: "/pegawai?status=AKTIF" },
+    { judul: "Validasi menunggu", isi: await jumlahMenunggu(), href: "/validasi" },
+    { judul: "Pegawai belum mengisi data", isi: await pegawaiBelumMengisi(), href: "/pegawai?status=AKTIF" },
     { judul: "Periode aktif", isi: await labelPeriodeAktif(), href: "/konfigurasi/periode" },
   ];
   return (

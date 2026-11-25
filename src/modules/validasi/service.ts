@@ -1,0 +1,263 @@
+// Alur Draf -> Menunggu -> Diterima/Ditolak untuk keempat jenis. Setiap perubahan status menulis
+// RiwayatValidasi, notifikasi, dan AuditLog dalam transaksi yang sama dengan datanya.
+import { catatAudit } from "@/lib/audit";
+import { db, type Tx } from "@/lib/db";
+import { GalatBisnis } from "@/lib/hasil";
+import { hapusDariDisk, periksaBerkas, tulisBerkas } from "@/lib/storage";
+import type { Peran, StatusValidasi } from "@/generated/prisma/enums";
+import { delegasi, type Item } from "./delegasi";
+import { defJenis } from "./jenis";
+import type { DefJenis } from "./tipe";
+
+export type Aktor = { userId: string; peran: Peran; pegawaiId: string | null };
+export type Aksi = "simpan" | "kirim" | "terima";
+
+const PESAN_TERKUNCI =
+  "Data yang sudah divalidasi hanya dapat diubah Kepegawaian. Hubungi Kepegawaian bila ada kesalahan.";
+const PESAN_BERUBAH = "Data ini baru saja diubah. Muat ulang halaman lalu periksa kembali.";
+
+const admin = (a: Aktor) => a.peran === "KEPEGAWAIAN";
+
+/** Pegawai selalu dibatasi ke pegawaiId dari sesi. */
+function milik(aktor: Aktor) {
+  if (admin(aktor)) return {};
+  if (!aktor.pegawaiId) throw new GalatBisnis("Akun ini tidak terhubung ke data pegawai.");
+  return { pegawaiId: aktor.pegawaiId };
+}
+
+async function ambil(tx: Tx, def: DefJenis, id: string, aktor: Aktor): Promise<Item> {
+  const item = await delegasi(tx, def).findFirst({ where: { id, ...milik(aktor) } });
+  if (!item) throw new GalatBisnis("Data tidak ditemukan.");
+  return item;
+}
+
+function statusBaru(lama: StatusValidasi | null, aksi: Aksi): StatusValidasi {
+  if (aksi === "terima") return "DITERIMA";
+  if (aksi === "kirim") return lama === "DITERIMA" ? "DITERIMA" : "MENUNGGU";
+  return lama ?? "DRAF";
+}
+
+/** Kolom jejak validasi yang mengikuti status. */
+function jejak(status: StatusValidasi, aktorId: string, berubah: boolean) {
+  if (!berubah) return {};
+  const kosong = { divalidasiOlehId: null, divalidasiPada: null, catatanValidasi: null };
+  if (status === "MENUNGGU") return { diajukanPada: new Date(), ...kosong };
+  if (status === "DITERIMA") return { divalidasiOlehId: aktorId, divalidasiPada: new Date(), catatanValidasi: null };
+  return kosong;
+}
+
+async function kabari(
+  tx: Tx,
+  def: DefJenis,
+  item: Item,
+  status: StatusValidasi,
+  aktor: Aktor,
+  catatan?: string,
+) {
+  await tx.riwayatValidasi.create({
+    data: { jenisItem: def.jenis, itemId: item.id, status, catatan, validatorId: aktor.userId },
+  });
+  const label = def.label;
+
+  if (!admin(aktor)) {
+    if (status !== "MENUNGGU") return;
+    const pegawai = await tx.pegawai.findUniqueOrThrow({ where: { id: item.pegawaiId } });
+    const penerima = await tx.user.findMany({ where: { peran: "KEPEGAWAIAN", aktif: true }, select: { id: true } });
+    await tx.notifikasi.createMany({
+      data: penerima.map((u) => ({
+        penerimaId: u.id,
+        judul: `Pengajuan baru: ${label} dari ${pegawai.nama}`,
+        tautan: `/validasi?jenis=${def.slug}&id=${item.id}`,
+      })),
+    });
+    return;
+  }
+
+  const judul = {
+    DRAF: null,
+    MENUNGGU: `${label} ditambahkan Kepegawaian dan menunggu validasi.`,
+    DITERIMA: `${label} Anda sudah divalidasi dan masuk penilaian.`,
+    DITOLAK: `${label} Anda ditolak: ${catatan}. Perbaiki lalu kirim ulang.`,
+  }[status];
+  const user = await tx.user.findUnique({ where: { pegawaiId: item.pegawaiId }, select: { id: true } });
+  if (judul && user) {
+    await tx.notifikasi.create({ data: { penerimaId: user.id, judul, tautan: `/rekam-jejak?tab=${def.slug}` } });
+  }
+}
+
+export type Permintaan = {
+  slug: string;
+  id: string | null;
+  nilai: Record<string, string>;
+  aksi: Aksi;
+  berkas: File | null;
+  /** Hanya dipakai Kepegawaian saat menambah; diabaikan untuk Pegawai. */
+  peserta?: string[];
+};
+
+export async function simpanRekam(aktor: Aktor, p: Permintaan): Promise<{ ids: string[] }> {
+  const def = defJenis(p.slug);
+  if (p.aksi === "terima" && !admin(aktor)) throw new GalatBisnis("Hanya Kepegawaian yang dapat menerima.");
+  const data = def.schema.parse(p.nilai);
+  const berkas = p.berkas && p.berkas.size > 0 ? await periksaBerkas(p.berkas) : null;
+
+  // Daftar target: satu item yang diubah, atau satu item baru per peserta.
+  let target: (Item | { pegawaiId: string })[];
+  if (p.id) {
+    const lama = await ambil(db, def, p.id, aktor);
+    if (!admin(aktor) && lama.status === "DITERIMA") throw new GalatBisnis(PESAN_TERKUNCI);
+    target = [lama];
+  } else if (admin(aktor)) {
+    const ids = [...new Set(p.peserta ?? [])];
+    const ada = await db.pegawai.findMany({ where: { id: { in: ids }, dihapusPada: null }, select: { id: true } });
+    if (ids.length === 0 || ada.length !== ids.length) {
+      throw new GalatBisnis("Pilih minimal satu peserta.", { peserta: "Pilih minimal satu peserta." });
+    }
+    target = ids.map((pegawaiId) => ({ pegawaiId }));
+  } else {
+    target = [{ pegawaiId: milik(aktor).pegawaiId! }];
+  }
+
+  for (const t of target) {
+    const lama = "id" in t ? t : null;
+    const status = statusBaru(lama?.status ?? null, p.aksi);
+    const butuhBukti = def.buktiWajib && (status === "MENUNGGU" || status === "DITERIMA");
+    if (butuhBukti && !berkas && !lama?.berkasId) {
+      const pesan = "Bukti wajib dilampirkan sebelum dikirim untuk validasi.";
+      throw new GalatBisnis(pesan, { berkas: pesan });
+    }
+  }
+
+  // Berkas ditulis dulu (satu salinan per item), lalu dibersihkan bila transaksi gagal.
+  const ditulis: string[] = [];
+  const usang: string[] = [];
+  try {
+    if (berkas) for (let i = 0; i < target.length; i++) ditulis.push(await tulisBerkas(berkas.isi));
+
+    const ids = await db.$transaction(async (tx) => {
+      const hasil: string[] = [];
+      for (const [i, t] of target.entries()) {
+        const lama = "id" in t ? t : null;
+        const status = statusBaru(lama?.status ?? null, p.aksi);
+        const berubah = status !== lama?.status;
+
+        const berkasBaru = berkas
+          ? await tx.berkas.create({
+              data: {
+                namaAsli: berkas.namaAsli,
+                mime: berkas.mime,
+                ukuran: berkas.ukuran,
+                sha256: berkas.sha256,
+                path: ditulis[i],
+                diunggahOlehId: aktor.userId,
+              },
+            })
+          : null;
+
+        const isi = {
+          ...data,
+          ...(berkasBaru ? { berkasId: berkasBaru.id } : {}),
+          status,
+          ...jejak(status, aktor.userId, berubah),
+        };
+
+        let item: Item;
+        if (lama) {
+          // Syarat status + updatedAt mencegah balapan dengan validasi yang berjalan bersamaan.
+          const { count } = await delegasi(tx, def).updateMany({
+            where: { id: lama.id, status: lama.status, updatedAt: lama.updatedAt },
+            data: isi,
+          });
+          if (count !== 1) throw new GalatBisnis(PESAN_BERUBAH);
+          item = await ambil(tx, def, lama.id, aktor);
+          // Bukti item yang pernah Diterima disimpan sebagai jejak; selain itu dibuang.
+          if (berkasBaru && lama.berkasId && lama.status !== "DITERIMA") {
+            const bekas = await tx.berkas.delete({ where: { id: lama.berkasId } });
+            usang.push(bekas.path);
+          }
+        } else {
+          item = await delegasi(tx, def).create({ data: { ...isi, pegawaiId: t.pegawaiId } });
+        }
+
+        await catatAudit(tx, {
+          aktorId: aktor.userId,
+          aksi: lama ? "REKAM_UBAH" : "REKAM_TAMBAH",
+          entitas: def.slug,
+          entitasId: item.id,
+          sebelum: lama ?? undefined,
+          sesudah: item,
+        });
+        if (berubah) await kabari(tx, def, item, status, aktor);
+        hasil.push(item.id);
+      }
+      return hasil;
+    });
+
+    await Promise.all(usang.map(hapusDariDisk));
+    return { ids };
+  } catch (e) {
+    await Promise.all(ditulis.map(hapusDariDisk));
+    throw e;
+  }
+}
+
+export async function putuskanRekam(
+  aktor: Aktor,
+  slug: string,
+  id: string,
+  keputusan: "terima" | "tolak",
+  catatan: string,
+  /** updatedAt item yang DILIHAT validator, supaya tidak menerima isi yang diganti setelah dibuka. */
+  versi: string,
+) {
+  const def = defJenis(slug);
+  if (!admin(aktor)) throw new GalatBisnis("Hanya Kepegawaian yang dapat memvalidasi.");
+  const alasan = catatan.trim().slice(0, 1000);
+  if (keputusan === "tolak" && !alasan) {
+    throw new GalatBisnis("Catatan alasan wajib diisi saat menolak.", { catatan: "Catatan wajib diisi." });
+  }
+  const status = keputusan === "terima" ? "DITERIMA" : "DITOLAK";
+
+  await db.$transaction(async (tx) => {
+    const lama = await ambil(tx, def, id, aktor);
+    if (lama.status !== "MENUNGGU") throw new GalatBisnis("Item ini tidak sedang menunggu validasi.");
+    if (lama.updatedAt.toISOString() !== versi) throw new GalatBisnis(PESAN_BERUBAH);
+    const { count } = await delegasi(tx, def).updateMany({
+      where: { id, status: "MENUNGGU", updatedAt: lama.updatedAt },
+      data: {
+        status,
+        divalidasiOlehId: aktor.userId,
+        divalidasiPada: new Date(),
+        catatanValidasi: status === "DITOLAK" ? alasan : null,
+      },
+    });
+    if (count !== 1) throw new GalatBisnis(PESAN_BERUBAH);
+    const item = await ambil(tx, def, id, aktor);
+    await catatAudit(tx, {
+      aktorId: aktor.userId,
+      aksi: keputusan === "terima" ? "VALIDASI_TERIMA" : "VALIDASI_TOLAK",
+      entitas: def.slug,
+      entitasId: id,
+      sebelum: lama,
+      sesudah: item,
+    });
+    await kabari(tx, def, item, status, aktor, alasan || undefined);
+  });
+}
+
+/** Pegawai hanya boleh menghapus Draf miliknya; Kepegawaian boleh menghapus apa pun. */
+export async function hapusRekam(aktor: Aktor, slug: string, id: string) {
+  const def = defJenis(slug);
+  const usang = await db.$transaction(async (tx) => {
+    const lama = await ambil(tx, def, id, aktor);
+    if (!admin(aktor) && lama.status !== "DRAF") {
+      throw new GalatBisnis(lama.status === "DITERIMA" ? PESAN_TERKUNCI : "Hanya Draf yang dapat dihapus.");
+    }
+    const { count } = await delegasi(tx, def).deleteMany({ where: { id, status: lama.status } });
+    if (count !== 1) throw new GalatBisnis(PESAN_BERUBAH);
+    await catatAudit(tx, { aktorId: aktor.userId, aksi: "REKAM_HAPUS", entitas: def.slug, entitasId: id, sebelum: lama });
+    if (!lama.berkasId || lama.status === "DITERIMA") return null;
+    return (await tx.berkas.delete({ where: { id: lama.berkasId } })).path;
+  });
+  if (usang) await hapusDariDisk(usang);
+}

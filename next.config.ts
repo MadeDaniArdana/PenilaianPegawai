@@ -8,27 +8,30 @@ const config: NextConfig = {
   serverExternalPackages: ["@node-rs/argon2"],
   experimental: { serverActions: { bodySizeLimit: "6mb" } },
   async headers() {
+    const umum = [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "Referrer-Policy", value: "same-origin" },
+    ];
+    const csp = (isi: string[]) => ({ key: "Content-Security-Policy", value: isi.join("; ") });
     return [
       {
-        source: "/:path*",
+        source: "/((?!api/berkas/).*)",
         headers: [
-          {
-            key: "Content-Security-Policy",
-            value: [
-              "default-src 'self'",
-              `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
-              "style-src 'self' 'unsafe-inline'",
-              "img-src 'self' data: blob:",
-              "object-src 'none'",
-              "base-uri 'self'",
-              "form-action 'self'",
-              "frame-ancestors 'none'",
-            ].join("; "),
-          },
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "Referrer-Policy", value: "same-origin" },
+          csp([
+            "default-src 'self'",
+            `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+            "style-src 'self' 'unsafe-inline'",
+            "img-src 'self' data: blob:",
+            "object-src 'none'",
+            "base-uri 'self'",
+            "form-action 'self'",
+            "frame-ancestors 'none'",
+          ]),
+          ...umum,
         ],
       },
+      // Bukti boleh dibingkai halaman kita sendiri untuk pratinjau.
+      { source: "/api/berkas/:id", headers: [csp(["frame-ancestors 'self'"]), ...umum] },
     ];
   },
 };

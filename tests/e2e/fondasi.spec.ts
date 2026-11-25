@@ -1,34 +1,7 @@
-// Alur utama Fase 1 lewat browser. Jalankan terhadap stack BARU (admin belum pernah ganti kata sandi):
-//   docker compose down -v && docker compose up -d --build && npm run test:e2e
-// Perintah `down -v` menghapus seluruh data: hanya untuk server percobaan.
+// Alur utama Fase 1. Jalankan terhadap stack uji BARU; caranya ada di docker-compose.e2e.yml.
 import { expect, test, type Page } from "@playwright/test";
 import ExcelJS from "exceljs";
-
-const adminEmail = process.env.SEED_ADMIN_EMAIL!;
-const adminSandiAwal = process.env.SEED_ADMIN_PASSWORD!;
-const adminSandiBaru = `${adminSandiAwal}-baru`;
-const sandiPegawai = "sandi-pegawai-e2e";
-
-async function masuk(page: Page, email: string, sandi: string) {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Kata sandi").fill(sandi);
-  await page.getByRole("button", { name: "Masuk" }).click();
-}
-
-async function gantiSandi(page: Page, lama: string, baru: string) {
-  await expect(page).toHaveURL(/ganti-sandi/);
-  await page.getByLabel("Kata sandi saat ini").fill(lama);
-  await page.getByLabel("Kata sandi baru (minimal 10 karakter)").fill(baru);
-  await page.getByLabel("Ulangi kata sandi baru").fill(baru);
-  await page.getByRole("button", { name: "Simpan kata sandi" }).click();
-}
-
-async function keluar(page: Page) {
-  await page.locator("summary").click();
-  await page.getByRole("button", { name: "Keluar" }).click();
-  await expect(page).toHaveURL(/login/);
-}
+import { adminEmail, adminSandiAwal, adminSandiBaru, gantiSandi, keluar, masuk, sandiPegawai } from "./bantu";
 
 async function tambahPegawai(page: Page, nik: string, nama: string, email: string) {
   await page.getByRole("button", { name: "+ Tambah" }).click();
@@ -114,14 +87,15 @@ test("login, kelola pegawai, impor, periode, dan isolasi pegawai", async ({ page
   // Pegawai A
   await masuk(page, "andi@e2e.test", sandiA);
   await gantiSandi(page, sandiA, sandiPegawai);
-  await expect(page).toHaveURL(/profil/);
+  await expect(page).toHaveURL(/saya/);
+  await page.getByRole("link", { name: "Profil Saya" }).click();
   await expect(page.getByText("E2E-A")).toBeVisible();
 
   await page.goto("/profil?pegawaiId=E2E-B&nik=E2E-B");
   await expect(page.getByText("E2E-A")).toBeVisible();
   await expect(page.getByText("E2E-B")).toHaveCount(0);
 
-  for (const url of ["/pegawai", "/pegawai?q=bunga", "/pegawai/impor", "/beranda", "/konfigurasi/periode"]) {
+  for (const url of ["/pegawai", "/pegawai?q=bunga", "/pegawai/impor", "/beranda", "/konfigurasi/periode", "/validasi", "/data/pelatihan"]) {
     await page.goto(url);
     await expect(page.getByText("This page could not be found.")).toBeVisible();
     await expect(page.getByText("Bunga E2E")).toHaveCount(0);

@@ -1,0 +1,102 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { z } from "zod";
+import { inputClass, selectClass } from "@/components/field";
+import { DaftarRekam } from "@/components/rekam/daftar";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { requireRole } from "@/lib/rbac";
+import { daftarUnit } from "@/modules/unit-kerja/service";
+import { cariJenis } from "@/modules/validasi/jenis";
+import { PER_HALAMAN_REKAM, pilihanPeserta, rekamSemua } from "@/modules/validasi/queries";
+import { kunci, LABEL_STATUS_VALIDASI } from "@/modules/validasi/tipe";
+
+export default async function DataRekam({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ jenis: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
+}) {
+  await requireRole("KEPEGAWAIAN");
+  const def = cariJenis((await params).jenis);
+  if (!def) notFound();
+
+  const opsi = (nama: string) => def.isian.find((f) => f.name === nama)?.opsi;
+  const sah = (o: Record<string, string> | undefined) =>
+    z.string().refine((v) => !!o?.[v]).optional().catch(undefined);
+  const f = z
+    .object({
+      q: z.string().trim().max(100).catch(""),
+      status: sah(LABEL_STATUS_VALIDASI),
+      unit: z.uuid().optional().catch(undefined),
+      kategori: sah(opsi("kategori")),
+      level: sah(opsi("level")),
+      hal: z.coerce.number().int().min(1).max(10_000).catch(1),
+    })
+    .parse(await searchParams);
+
+  const [{ rows, total }, unit, peserta] = await Promise.all([rekamSemua(def.slug, f), daftarUnit(), pilihanPeserta()]);
+  const jumlahHalaman = Math.max(1, Math.ceil(total / PER_HALAMAN_REKAM));
+  const keHalaman = (hal: number) => {
+    const q = new URLSearchParams(
+      Object.entries({ ...f, hal }).flatMap(([k, v]) => (v ? [[k, String(v)]] : [])),
+    );
+    return `/data/${def.slug}?${q}`;
+  };
+
+  const pilihan = [
+    { name: "status", label: "Status", nilai: f.status, opsi: kunci(LABEL_STATUS_VALIDASI).map((s) => [s, LABEL_STATUS_VALIDASI[s]]) },
+    { name: "unit", label: "Unit Kerja", nilai: f.unit, opsi: unit.map((u) => [u.id, u.nama]) },
+    ...(["kategori", "level"] as const).flatMap((nama) => {
+      const o = opsi(nama);
+      return o ? [{ name: nama, label: nama === "kategori" ? "Kategori" : "Level", nilai: f[nama], opsi: Object.entries(o) }] : [];
+    }),
+  ];
+
+  return (
+    <>
+      <h1 className="mb-3 text-xl font-semibold">Data {def.label}</h1>
+      <form key={keHalaman(1)} action={`/data/${def.slug}`} className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
+        <Input name="q" aria-label="Cari peserta atau nama" placeholder="Cari peserta atau nama..." defaultValue={f.q} className={inputClass} />
+        {pilihan.map((p) => (
+          <select key={p.name} name={p.name} aria-label={p.label} defaultValue={p.nilai ?? ""} className={selectClass}>
+            <option value="">Semua {p.label}</option>
+            {p.opsi.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        ))}
+        <div className="flex gap-2">
+          <Button size="lg" className="h-11 sm:h-9">
+            Terapkan
+          </Button>
+          <Button asChild variant="outline" size="lg" className="h-11 sm:h-9">
+            <Link href={`/data/${def.slug}`}>Reset</Link>
+          </Button>
+        </div>
+      </form>
+      <p className="mb-2 text-muted-foreground">{total} data ditemukan</p>
+
+      <DaftarRekam key={def.slug} slug={def.slug} rows={rows} admin peserta={peserta} />
+
+      <nav aria-label="Paginasi" className="mt-3 flex items-center justify-end gap-2">
+        {f.hal > 1 && (
+          <Button asChild variant="outline" size="lg">
+            <Link href={keHalaman(f.hal - 1)}>Sebelumnya</Link>
+          </Button>
+        )}
+        <span>
+          Halaman {f.hal} dari {jumlahHalaman}
+        </span>
+        {f.hal < jumlahHalaman && (
+          <Button asChild variant="outline" size="lg">
+            <Link href={keHalaman(f.hal + 1)}>Berikutnya</Link>
+          </Button>
+        )}
+      </nav>
+    </>
+  );
+}

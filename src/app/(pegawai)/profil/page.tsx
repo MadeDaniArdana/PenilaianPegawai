@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import { Kerangka } from "@/components/kerangka";
 import { StatusPegawaiBadge } from "@/components/status-pegawai";
 import { requirePegawai } from "@/lib/rbac";
 import { formatTanggal } from "@/lib/tanggal";
@@ -21,7 +20,7 @@ export default async function Profil() {
   ];
 
   return (
-    <Kerangka sesi={sesi}>
+    <>
       <h1 className="mb-1 text-xl font-semibold">Profil Saya</h1>
       <p className="mb-4 text-muted-foreground">Data identitas hanya dapat diubah Kepegawaian.</p>
       <dl className="grid max-w-xl grid-cols-[8rem_1fr] gap-x-4 gap-y-2 rounded-xl border p-4">
@@ -36,6 +35,6 @@ export default async function Profil() {
           <StatusPegawaiBadge status={p.status} />
         </dd>
       </dl>
-    </Kerangka>
+    </>
   );
 }

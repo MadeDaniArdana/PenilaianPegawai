@@ -25,8 +25,19 @@ npm run dev
 
 `npm run lint`, `npm run typecheck`, `npm test`. Tes integrasi memakai database terpisah berakhiran `_tes`.
 
-Tes ujung ke ujung (`npm run test:e2e`) berjalan terhadap stack Docker yang **baru**:
-`docker compose down -v` (menghapus seluruh data, jangan di server produksi), `docker compose up -d --build`, `npx playwright install chromium`, lalu `npm run test:e2e`.
+Tes ujung ke ujung memakai stack uji terpisah (volume sendiri, port 8443), sehingga data stack utama aman. Opsi `-p kinerja-e2e` wajib dipakai di ketiga perintah:
+
+```sh
+docker compose -p kinerja-e2e -f docker-compose.yml -f docker-compose.e2e.yml up -d --build
+npx playwright install chromium && npm run test:e2e
+docker compose -p kinerja-e2e -f docker-compose.yml -f docker-compose.e2e.yml down -v
+```
+
+## Bukti
+
+Maksimal 5 MB. Tipe dikenali dari isi berkas: PDF, JPG, PNG, GIF, WEBP, BMP, TIFF, HEIC, Word/Excel/PowerPoint, OpenDocument, RTF. Berkas eksekusi, skrip, teks polos, ZIP biasa, dan dokumen bermakro ditolak.
+
+Berkas disimpan di volume `bukti` (Docker). `npm run dev` menyimpan ke `./data/bukti` di komputer, padahal databasenya sama: bukti yang diunggah lewat satu mode tidak bisa dibuka dari mode lain.
 
 ## Impor pegawai
 
