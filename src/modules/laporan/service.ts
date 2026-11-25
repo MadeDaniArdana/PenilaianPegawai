@@ -2,7 +2,10 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { jabatanLengkap } from "@/lib/jabatan";
+import { tingkat } from "@/lib/scoring/engine";
 import { formatTanggal, hariIni } from "@/lib/tanggal";
+import { muatKonfigurasi } from "@/modules/penilaian/hitung";
+import { penandaLaporan, type Penanda } from "@/modules/ttd/service";
 import { wherePegawai } from "@/modules/pegawai/queries";
 import { angka, LABEL_KINERJA, LABEL_POTENSI, LABEL_PREDIKAT } from "@/modules/penilaian/label";
 import { peringkat } from "@/modules/penilaian/peringkat";
@@ -20,9 +23,14 @@ export type Laporan = {
   judul: string;
   filter: string;
   tanggalCetak: string;
-  /** lebar relatif (dipakai PDF dan Excel) */
-  kolom: { label: string; lebar: number }[];
+  /** lebar relatif (dipakai PDF dan Excel); `grup` = judul bersama di atas beberapa kolom berurutan */
+  kolom: { label: string; lebar: number; grup?: string }[];
   baris: string[][];
+  /** Banyaknya kolom pertama yang selnya digabung bila berurutan sama. */
+  gabung?: number;
+  /** Nomor baris rata-rata: label di kolom ke-2, nilai dan predikat di dua kolom terakhir. */
+  ringkasan?: number[];
+  penanda: Penanda[];
 };
 
 export const JENIS_LAPORAN = [
@@ -30,6 +38,8 @@ export const JENIS_LAPORAN = [
   "kinerja", "penilaian", "kompetensi", "rekap",
 ] as const;
 export type JenisLaporan = (typeof JENIS_LAPORAN)[number];
+
+type Isi = Omit<Laporan, "tanggalCetak" | "penanda">;
 
 const opsional = <T extends z.ZodType>(s: T) => s.optional().catch(undefined);
 const dari = <T extends Record<string, string>>(o: T) =>
@@ -51,7 +61,7 @@ const sebut = (isi: [string, string | undefined | null][]) =>
 
 const namaUnit = async (id?: string) => (id ? (await db.unitKerja.findUnique({ where: { id } }))?.nama : undefined);
 
-async function laporanPegawai(params: Record<string, string>): Promise<Omit<Laporan, "tanggalCetak">> {
+async function laporanPegawai(params: Record<string, string>): Promise<Isi> {
   const f = filterSchema.parse(params);
   const rows = await db.pegawai.findMany({
     where: wherePegawai(f),
@@ -76,7 +86,7 @@ async function laporanPegawai(params: Record<string, string>): Promise<Omit<Lapo
 }
 
 /** Hanya status DITERIMA, satu baris per orang per pelatihan. */
-async function laporanPelatihan(params: Record<string, string>, pegawaiId?: string): Promise<Omit<Laporan, "tanggalCetak">> {
+async function laporanPelatihan(params: Record<string, string>, pegawaiId?: string): Promise<Isi> {
   const f = filterPelatihan.parse(params);
   const periode = f.periode ? await db.periode.findUnique({ where: { id: f.periode } }) : null;
   const where = whereRekam(pelatihan, { ...f, status: "DITERIMA", rentang: periode ?? undefined });
@@ -104,8 +114,6 @@ async function laporanPelatihan(params: Record<string, string>, pegawaiId?: stri
     ]),
   };
 }
-
-type Isi = Omit<Laporan, "tanggalCetak">;
 
 /** Pendidikan, prestasi, organisasi: seperti pelatihan, hanya Diterima dan mengikuti filter halaman. */
 async function laporanRekam(slug: "pendidikan" | "prestasi" | "organisasi", params: Record<string, string>): Promise<Isi> {
@@ -184,31 +192,58 @@ async function laporanNilai(jenis: JenisNilai, params: Record<string, string>): 
   };
 }
 
-/** Susunan kolom seperti lembar "REKAP_NILAI". */
+/** Susunan seperti lembar "REKAP_NILAI": tahun dan semester digabung, tiap semester ditutup baris rata-rata. */
 async function laporanRekap(params: Record<string, string>): Promise<Isi> {
   const f = z.object({ periode: opsional(z.uuid()), unit: opsional(z.uuid()) }).parse(params);
   const { baris, bobot } = await rekapNilai({ periodeId: f.periode, unitId: f.unit });
+  const { ambang } = await muatKonfigurasi(db);
   const periode = f.periode ? await db.periode.findUnique({ where: { id: f.periode } }) : null;
+  const predikat = Object.values(LABEL_PREDIKAT);
+
+  const isi: string[][] = [];
+  const ringkasan: number[] = [];
+  for (const id of new Set(baris.map((r) => r.periodeId))) {
+    const anggota = baris.filter((r) => r.periodeId === id);
+    const { tahunAkademik, semester } = anggota[0];
+    anggota.forEach((r, i) =>
+      isi.push([
+        tahunAkademik, semester, `${i + 1}. ${r.nama}`, r.jabatan,
+        angka(r.pendidikan), angka(r.pendidikanBobot),
+        angka(r.kompetensi), angka(r.kompetensiBobot),
+        angka(r.kinerja), angka(r.kinerjaBobot),
+        angka(r.total), LABEL_PREDIKAT[r.predikat],
+      ]),
+    );
+    const rata = anggota.reduce((a, r) => a + r.total, 0) / anggota.length;
+    ringkasan.push(isi.length);
+    isi.push([
+      tahunAkademik,
+      `Nilai Rerata Tenaga Kependidikan Semester ${semester} TA. ${tahunAkademik}`,
+      "", "", "", "", "", "", "", "",
+      angka(rata), predikat[tingkat(rata, ambang)],
+    ]);
+  }
+
+  const grup = (nama: string, persen: number) => [
+    { label: "Nilai", lebar: 8, grup: nama },
+    { label: `${persen}%`, lebar: 8, grup: nama },
+  ];
   return {
     judul: "Rekapitulasi Penilaian Tenaga Kependidikan",
     filter: sebut([
       ["Periode", periode && `${periode.tahunAkademik} ${LABEL_SEMESTER[periode.semester]}`],
       ["Unit kerja", await namaUnit(f.unit)],
     ]),
-    kolom: kolom(
-      ["Tahun Akademik", 10], ["Semester", 8], ["Nama Tendik", 22], ["Jabatan", 24],
-      ["Pendidikan", 10], [`Pend. ${bobot.pendidikan}%`, 8],
-      ["Kompetensi", 11], [`Komp. ${bobot.kompetensi}%`, 8],
-      ["Kinerja", 8], [`Kin. ${bobot.kinerja}%`, 8],
-      ["Total Nilai", 8], ["Predikat", 11],
-    ),
-    baris: baris.map((r) => [
-      r.tahunAkademik, r.semester, r.nama, r.jabatan,
-      angka(r.pendidikan), angka(r.pendidikanBobot),
-      angka(r.kompetensi), angka(r.kompetensiBobot),
-      angka(r.kinerja), angka(r.kinerjaBobot),
-      angka(r.total), LABEL_PREDIKAT[r.predikat],
-    ]),
+    kolom: [
+      ...kolom(["Tahun Akademik", 10], ["Semester", 8], ["Nama Tendik", 24], ["Jabatan", 26]),
+      ...grup("Kualifikasi Pendidikan", bobot.pendidikan),
+      ...grup("Kompetensi", bobot.kompetensi),
+      ...grup("Kinerja", bobot.kinerja),
+      ...kolom(["Total Nilai", 9], ["Predikat", 12]),
+    ],
+    baris: isi,
+    gabung: 2,
+    ringkasan,
   };
 }
 
@@ -223,5 +258,6 @@ export async function susunLaporan(jenis: JenisLaporan, params: Record<string, s
           : jenis === "rekap"
             ? await laporanRekap(params)
             : await laporanNilai(jenis, params);
-  return { ...isi, tanggalCetak: formatTanggal(hariIni()) };
+  // pegawaiId terisi = unduhan oleh pegawai: tanpa gambar tanda tangan.
+  return { ...isi, tanggalCetak: formatTanggal(hariIni()), penanda: await penandaLaporan(!pegawaiId) };
 }

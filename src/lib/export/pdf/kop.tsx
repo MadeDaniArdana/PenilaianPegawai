@@ -1,38 +1,131 @@
 /* eslint-disable jsx-a11y/alt-text -- <Image> milik react-pdf, bukan elemen HTML */
-import { existsSync, readFileSync } from "node:fs";
-import path from "node:path";
 import { Document, Image, Page, renderToBuffer, StyleSheet, Text, View } from "@react-pdf/renderer";
 import type { Laporan } from "@/modules/laporan/service";
-import { kop } from "../kop";
+import { kop, logo } from "../kop";
+import { pecah, rentangSama } from "../susun";
+
+const BIRU = "#1e3a8a";
+const GARIS = "#475569";
+const ANGKA = /^[\d.,\-/]+$/;
 
 const s = StyleSheet.create({
   halaman: { padding: 28, paddingBottom: 40, fontSize: 8, fontFamily: "Helvetica" },
-  kop: { flexDirection: "row", alignItems: "center", borderBottomWidth: 2, borderColor: "#800000", paddingBottom: 8, marginBottom: 8 },
-  logo: { width: 48, height: 48, marginRight: 10, objectFit: "contain" },
-  universitas: { fontSize: 14, fontFamily: "Helvetica-Bold", color: "#800000" },
-  judul: { fontSize: 11, fontFamily: "Helvetica-Bold", marginBottom: 2 },
-  baris: { flexDirection: "row", borderBottomWidth: 0.5, borderColor: "#999" },
-  kepala: { backgroundColor: "#f1e4e4", fontFamily: "Helvetica-Bold", borderTopWidth: 0.5 },
-  sel: { padding: 3 },
-  ttd: { marginTop: 24, alignSelf: "flex-end", width: 200, textAlign: "center" },
+  kop: { flexDirection: "row", alignItems: "center", borderBottomWidth: 2, borderColor: BIRU, paddingBottom: 8, marginBottom: 10 },
+  logo: { width: 52, height: 52, objectFit: "contain" },
+  tengah: { flex: 1, textAlign: "center" },
+  universitas: { fontSize: 14, fontFamily: "Helvetica-Bold", color: BIRU },
+  judul: { fontSize: 11, fontFamily: "Helvetica-Bold", textAlign: "center", marginBottom: 2 },
+  keterangan: { textAlign: "center", marginBottom: 8 },
+  // Tiap sel menggambar garis kanan dan bawah; bingkai luar memberi garis atas dan kiri.
+  tabel: { borderLeftWidth: 0.8, borderColor: GARIS },
+  baris: { flexDirection: "row" },
+  sel: { borderRightWidth: 0.8, borderBottomWidth: 0.8, borderColor: GARIS, padding: 3, justifyContent: "center" },
+  kepala: { backgroundColor: BIRU, color: "#ffffff", fontFamily: "Helvetica-Bold", textAlign: "center", borderColor: "#cbd5e1" },
+  ringkasan: { backgroundColor: "#e0e7ff", fontFamily: "Helvetica-Bold" },
+  ttd: { flexDirection: "row", justifyContent: "space-between", marginTop: 20, paddingHorizontal: 24 },
+  penanda: { width: 200 },
+  ruang: { height: 46 },
+  gambar: { height: 46, width: 120, objectFit: "contain", objectPositionX: 0 },
+  nama: { fontFamily: "Helvetica-Bold", marginTop: 2 },
   nomor: { position: "absolute", bottom: 18, right: 28 },
 });
 
-function logo() {
-  const berkas = path.join(/*turbopackIgnore: true*/ process.cwd(), "public", "logo-uti.png");
-  return existsSync(berkas) ? readFileSync(berkas) : null;
-}
-
 export function buatPdf(l: Laporan): Promise<Buffer> {
   const k = kop();
-  const gambar = logo();
-  const total = l.kolom.reduce((a, c) => a + c.lebar, 0);
-  const Baris = ({ isi, kepala }: { isi: string[]; kepala?: boolean }) => (
-    <View style={kepala ? [s.baris, s.kepala] : s.baris} wrap={false} fixed={kepala}>
-      {isi.map((teks, i) => (
-        <Text key={i} style={[s.sel, { width: `${(l.kolom[i].lebar / total) * 100}%` }]}>
-          {teks}
-        </Text>
+  const gambarLogo = logo();
+  const n = l.kolom.length;
+  const gabung = l.gabung ?? 0;
+  const ringkasan = new Set(l.ringkasan);
+  const jumlah = (dari: number, sampai = n) => l.kolom.slice(dari, sampai).reduce((a, c) => a + c.lebar, 0);
+  /** Lebar kolom [dari, sampai) relatif terhadap wadah yang berisi kolom `wadah` dan seterusnya. */
+  const lebar = (dari: number, sampai: number, wadah = 0) => `${(jumlah(dari, sampai) / jumlah(wadah)) * 100}%`;
+
+  const Kepala = () => (
+    <View style={[s.baris, s.tabel, { borderTopWidth: 0.8 }]} fixed>
+      {rentangSama(l.kolom.map((c, i) => c.grup ?? `-${i}`)).map(([a, z]) =>
+        l.kolom[a].grup ? (
+          <View key={a} style={{ width: lebar(a, z + 1) }}>
+            <View style={[s.sel, s.kepala, { flexGrow: 1 }]}>
+              <Text>{l.kolom[a].grup}</Text>
+            </View>
+            <View style={s.baris}>
+              {l.kolom.slice(a, z + 1).map((c) => (
+                <Text key={c.label} style={[s.sel, s.kepala, { width: `${(c.lebar / jumlah(a, z + 1)) * 100}%` }]}>
+                  {c.label}
+                </Text>
+              ))}
+            </View>
+          </View>
+        ) : (
+          <View key={a} style={[s.sel, s.kepala, { width: lebar(a, a + 1) }]}>
+            <Text>{l.kolom[a].label}</Text>
+          </View>
+        ),
+      )}
+    </View>
+  );
+
+  /** Satu baris mulai kolom `wadah` (kolom sebelumnya sudah digambar sebagai sel gabungan). */
+  const Baris = ({ i, wadah }: { i: number; wadah: number }) => {
+    const b = l.baris[i];
+    if (ringkasan.has(i)) {
+      const awal = Math.max(wadah, 1);
+      return (
+        <View style={s.baris} wrap={false}>
+          <Text style={[s.sel, s.ringkasan, { width: lebar(awal, n - 2, wadah), textAlign: "center" }]}>{b[1]}</Text>
+          <Text style={[s.sel, s.ringkasan, { width: lebar(n - 2, n - 1, wadah), textAlign: "center" }]}>{b[n - 2]}</Text>
+          <Text style={[s.sel, s.ringkasan, { width: lebar(n - 1, n, wadah) }]}>{b[n - 1]}</Text>
+        </View>
+      );
+    }
+    return (
+      <View style={s.baris} wrap={false}>
+        {b.slice(wadah).map((teks, j) => (
+          <Text
+            key={j}
+            style={[s.sel, { width: lebar(wadah + j, wadah + j + 1, wadah), textAlign: ANGKA.test(teks) ? "center" : "left" }]}
+          >
+            {teks}
+          </Text>
+        ))}
+      </View>
+    );
+  };
+
+  /** Sel gabungan disusun bersarang agar tingginya mengikuti isi. */
+  const blok = (daftar: number[], tingkat: number): React.ReactNode => {
+    if (tingkat >= gabung) return daftar.map((i) => <Baris key={i} i={i} wadah={tingkat} />);
+    const kunci = daftar.map((i) => (tingkat > 0 && ringkasan.has(i) ? `ringkasan-${i}` : l.baris[i][tingkat]));
+    return rentangSama(kunci).map(([a, z]) => {
+      const bagian = daftar.slice(a, z + 1);
+      if (tingkat > 0 && ringkasan.has(bagian[0])) return <Baris key={bagian[0]} i={bagian[0]} wadah={tingkat} />;
+      return (
+        <View key={bagian[0]} style={s.baris}>
+          <View style={[s.sel, { width: lebar(tingkat, tingkat + 1, tingkat), alignItems: "center" }]}>
+            <Text>{l.baris[bagian[0]][tingkat]}</Text>
+          </View>
+          <View style={{ width: lebar(tingkat + 1, n, tingkat) }}>{blok(bagian, tingkat + 1)}</View>
+        </View>
+      );
+    });
+  };
+
+  const potongan = pecah(
+    l.baris.map((_, i) => i),
+    (i, tingkat) => l.baris[i][tingkat],
+    gabung,
+    18,
+  );
+
+  const Tanda = () => (
+    <View style={s.ttd}>
+      {l.penanda.map((p) => (
+        <View key={p.jabatan} style={s.penanda}>
+          <Text>{p.salam}</Text>
+          <Text>{p.jabatan},</Text>
+          {p.gambar ? <Image style={s.gambar} src={{ data: p.gambar.isi, format: p.gambar.ext }} /> : <View style={s.ruang} />}
+          <Text style={s.nama}>{p.nama ?? "(..............................)"}</Text>
+        </View>
       ))}
     </View>
   );
@@ -41,30 +134,38 @@ export function buatPdf(l: Laporan): Promise<Buffer> {
     <Document title={l.judul} author={k.universitas}>
       <Page size="A4" orientation="landscape" style={s.halaman}>
         <View style={s.kop}>
-          {gambar && <Image style={s.logo} src={{ data: gambar, format: "png" }} />}
-          <View>
+          {gambarLogo ? <Image style={s.logo} src={{ data: gambarLogo, format: "png" }} /> : <View style={s.logo} />}
+          <View style={s.tengah}>
             <Text style={s.universitas}>{k.universitas}</Text>
             <Text>{k.unit}</Text>
             {!!k.alamat && <Text>{k.alamat}</Text>}
           </View>
+          {/* Penyeimbang agar teks kop benar-benar di tengah. */}
+          <View style={s.logo} />
         </View>
-        <Text style={s.judul}>{l.judul}</Text>
-        <Text>Tanggal cetak: {l.tanggalCetak}</Text>
-        <Text style={{ marginBottom: 8 }}>Filter: {l.filter}</Text>
+        <Text style={s.judul}>{l.judul.toUpperCase()}</Text>
+        <Text style={s.keterangan}>
+          Tanggal cetak: {l.tanggalCetak} | Filter: {l.filter}
+        </Text>
 
-        <Baris kepala isi={l.kolom.map((c) => c.label)} />
-        {l.baris.slice(0, -1).map((b, i) => (
-          <Baris key={i} isi={b} />
-        ))}
-
-        {/* Baris terakhir ikut tanda tangan, agar tidak ada halaman berisi judul kolom saja. */}
+        <Kepala />
+        <View style={s.tabel}>
+          {potongan.slice(0, -1).map((p) => (
+            <View key={p[0]} wrap={false}>
+              {blok(p, 0)}
+            </View>
+          ))}
+        </View>
+        {/* Potongan terakhir ikut tanda tangan, agar tanda tangan tidak sendirian di halaman baru. */}
         <View wrap={false}>
-          {l.baris.length ? <Baris isi={l.baris[l.baris.length - 1]} /> : <Text style={s.sel}>Tidak ada data untuk filter ini.</Text>}
-          <View style={s.ttd}>
-            <Text>Mengetahui,</Text>
-            <Text>Ka. Kepegawaian</Text>
-            <Text style={{ marginTop: 44 }}>{k.kepala || "(.............................................)"}</Text>
+          <View style={s.tabel}>
+            {potongan.length ? (
+              blok(potongan[potongan.length - 1], 0)
+            ) : (
+              <Text style={s.sel}>Tidak ada data untuk filter ini.</Text>
+            )}
           </View>
+          <Tanda />
         </View>
         <Text style={s.nomor} fixed render={({ pageNumber, totalPages }) => `Halaman ${pageNumber} dari ${totalPages}`} />
       </Page>

@@ -93,7 +93,10 @@ describe("ekspor", () => {
     expect(ws.getCell("A2").text).toContain("Data Pegawai");
     expect(ws.getCell("A3").text).toBe("Filter: Jenis unit: UPT/Pusat");
     expect(ws.getCell("B4").text).toBe("NIK");
-    expect(ws.rowCount).toBe(504);
+    // 500 pegawai di baris 5-504, lalu dua baris kosong dan blok tanda tangan.
+    expect(ws.getCell("B504").value).toBeTruthy();
+    expect(ws.getCell("B505").value).toBeFalsy();
+    expect(ws.getCell("A507").value).toBe("Mengetahui,");
     expect(ws.views[0]).toMatchObject({ state: "frozen", ySplit: 4 });
     expect(ws.autoFilter).toBeTruthy();
   });
@@ -151,7 +154,8 @@ describe("ekspor", () => {
   it("pegawai hanya mendapat pelatihannya sendiri; daftar pegawai tertutup", async () => {
     await masuk(pegawaiUser);
     const ws = await lembar(await minta("pelatihan", `format=xlsx&pegawaiId=${id[999]}&q=Sertifikasi`));
-    expect(ws.rowCount).toBe(5);
+    expect(ws.getCell("B6").value).toBeFalsy(); // satu baris data saja
+    expect(ws.getImages()).toHaveLength(0); // unduhan pegawai tanpa gambar tanda tangan
     expect(ws.getCell("C5").text).toBe("Pegawai 0000");
     await expect(minta("pegawai", "format=xlsx")).rejects.toThrow("NOT_FOUND");
     await expect(minta("rahasia", "format=xlsx")).rejects.toThrow("NOT_FOUND");

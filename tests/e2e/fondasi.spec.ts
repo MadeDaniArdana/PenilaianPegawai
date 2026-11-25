@@ -95,7 +95,7 @@ test("login, kelola pegawai, impor, periode, dan isolasi pegawai", async ({ page
   await expect(page.getByText("E2E-A")).toBeVisible();
   await expect(page.getByText("E2E-B")).toHaveCount(0);
 
-  for (const url of ["/pegawai", "/pegawai?q=bunga", "/pegawai/impor", "/beranda", "/konfigurasi/periode", "/validasi", "/data/pelatihan", "/kompetensi", "/kompetensi/00000000-0000-4000-8000-000000000000", "/rekap", "/penilaian"]) {
+  for (const url of ["/pegawai", "/pegawai?q=bunga", "/pegawai/impor", "/beranda", "/konfigurasi/periode", "/validasi", "/data/pelatihan", "/kompetensi", "/kompetensi/00000000-0000-4000-8000-000000000000", "/rekap", "/penilaian", "/konfigurasi/tanda-tangan"]) {
     await page.goto(url);
     await expect(page.getByText("This page could not be found.")).toBeVisible();
     await expect(page.getByText("Bunga E2E")).toHaveCount(0);

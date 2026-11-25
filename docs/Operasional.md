@@ -10,7 +10,7 @@ Perlu Docker Engine dan Docker Compose, serta port 80 dan 443 yang bebas.
    - `AUTH_SECRET`: `openssl rand -base64 48`.
    - `APP_URL` dan `SITE_ADDRESS`: nama domain. Domain publik mendapat sertifikat HTTPS otomatis dari Caddy.
    - `SEED_ADMIN_EMAIL` dan `SEED_ADMIN_PASSWORD` (minimal 10 karakter): akun Kepegawaian pertama. Dipakai sekali.
-   - `KOP_ALAMAT` dan `KOP_NAMA_KEPALA`: kop dan tanda tangan laporan.
+   - `KOP_ALAMAT`: alamat pada kop laporan. Nama penanda tangan diambil dari Jabatan di Data Pegawai; gambarnya diunggah di **Konfigurasi > Tanda Tangan** dan ikut tersimpan di volume `bukti` (ikut backup).
 3. Logo (opsional): letakkan PNG di `public/logo-uti.png` sebelum membangun image.
 4. `docker compose up -d --build`
 5. Masuk, ganti kata sandi, lalu periksa **Periode**, **Unit Kerja**, dan **Skor dan Bobot** sebelum mengimpor pegawai. Plafon 300 hanyalah contoh.

@@ -27,6 +27,7 @@ const MENU: Record<Sesi["peran"], ItemMenu[]> = {
     { href: "/konfigurasi/periode", label: "Periode", grup: "Konfigurasi" },
     { href: "/konfigurasi/penilaian", label: "Skor dan Bobot" },
     { href: "/konfigurasi/unit-kerja", label: "Unit Kerja" },
+    { href: "/konfigurasi/tanda-tangan", label: "Tanda Tangan" },
   ],
   PEGAWAI: [
     { href: "/saya", label: "Beranda" },

@@ -40,6 +40,23 @@ test("ekspor berkop, laporan, dan matriks talent pool", async ({ page }) => {
   await expect(andi).toContainText("Staf TU, FTIK");
   await expect(andi).toContainText("40,00");
 
+  // Tanda tangan: nama mengikuti jabatan, gambar diunggah lewat halaman konfigurasi.
+  await page.goto("/pegawai?q=andi");
+  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("dialog").getByLabel("Jabatan").fill("Kepala Kepegawaian");
+  await page.getByRole("dialog").getByRole("button", { name: "Simpan" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.goto("/konfigurasi/tanda-tangan");
+  await page.getByLabel("Gambar tanda tangan Andi E2E").setInputFiles({
+    name: "ttd.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"),
+  });
+  await page.getByRole("button", { name: "Simpan gambar" }).click();
+  await expect(page.getByRole("img", { name: "Tanda tangan Andi E2E" })).toBeVisible();
+  const berttd = await page.request.get("/api/ekspor/rekap?format=pdf");
+  expect(berttd.status()).toBe(200);
+
   await page.goto("/talent-pool");
   await page.getByRole("link", { name: "Potensi Kurang / Kinerja Sangat Tinggi: 56 pegawai" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "Andi E2E" })).toContainText("Total 40,00");

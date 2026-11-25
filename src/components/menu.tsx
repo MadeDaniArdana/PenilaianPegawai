@@ -2,7 +2,7 @@
 
 import {
   Award, BookOpen, Building2, CalendarDays, CheckCircle2, ChevronDown, ClipboardList, FileText, Gauge,
-  GraduationCap, Home, SlidersHorizontal, Sparkles, Trophy, User, Users,
+  GraduationCap, Home, PenLine, SlidersHorizontal, Sparkles, Trophy, User, Users,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -29,6 +29,7 @@ const IKON: Record<string, typeof Home> = {
   "/konfigurasi/periode": CalendarDays,
   "/konfigurasi/penilaian": SlidersHorizontal,
   "/konfigurasi/unit-kerja": Building2,
+  "/konfigurasi/tanda-tangan": PenLine,
 };
 
 export type ItemMenu = { href: string; label: string; grup?: string; jumlah?: number };

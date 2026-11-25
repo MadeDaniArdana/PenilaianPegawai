@@ -28,6 +28,7 @@ export async function rekapNilai(filter: { periodeId?: string; unitId?: string }
     for (const r of rows) {
       baris.push({
         kunci: `${p.id}-${r.pegawaiId}`,
+        periodeId: p.id,
         tahunAkademik: p.tahunAkademik,
         semester: LABEL_SEMESTER[p.semester],
         nama: r.nama,
