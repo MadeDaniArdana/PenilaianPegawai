@@ -15,3 +15,11 @@ it("tidak menebak bila kosong atau ganda, dan mendahulukan FTIK", () => {
   expect(hasil(p("a", "Kepala Kepegawaian", "Kepegawaian"), p("b", "Ka. Kepegawaian", "Kepegawaian"))).toEqual([null, null]);
   expect(hasil(p("e", "Kepala BAAK FEB", "FEB"), p("f", "Kepala BAAK", "FTIK"))).toEqual([null, "f"]);
 });
+
+it("Ka. Tata Usaha FTIK sama dengan Ka. BAAK FTIK, tata usaha fakultas lain tidak", () => {
+  const lain = [p("feb", "Ka. Tata Usaha", "FEB"), p("fsip", "Kepala Tata Usaha", "FSIP"), p("s", "Staf Tata Usaha", "FTIK")];
+  expect(hasil(...lain)[1]).toBeNull();
+  for (const jabatan of ["Ka. Tata Usaha", "Kepala Tatausaha", "Ka. TU, FTIK"]) {
+    expect(hasil(...lain, p("t", jabatan, "FTIK"))[1]).toBe("t");
+  }
+});

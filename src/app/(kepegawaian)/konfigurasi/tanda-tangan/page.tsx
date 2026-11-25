@@ -47,7 +47,7 @@ export default async function TandaTangan() {
               <p role="status" className="rounded-lg bg-yellow-50 p-3 text-yellow-900">
                 {s.calon.length
                   ? `Ada ${s.calon.length} pegawai yang cocok (${s.calon.map((c) => c.nama).join(", ")}). Pastikan hanya satu.`
-                  : `Belum ada pegawai aktif dengan jabatan kepala yang memuat "${s.memuat}". Isi jabatannya, misalnya "${s.jabatan.replace("Ka.", "Kepala")}".`}{" "}
+                  : `Belum ada pegawai aktif yang cocok. Isi jabatannya di Data Pegawai, misalnya ${s.contoh}.`}{" "}
                 Di ekspor, nama dikosongkan.
               </p>
             )}
