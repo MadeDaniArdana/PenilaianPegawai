@@ -18,12 +18,12 @@ export default async function Validasi({
 
   return (
     <>
-      <h1 className="mb-3 text-xl font-semibold">Validasi ({antrean.length} menunggu)</h1>
+      <h1 className="mb-3 text-2xl font-semibold tracking-tight">Validasi ({antrean.length} menunggu)</h1>
       {!dipilih ? (
-        <p className="rounded-lg border p-8 text-center">Tidak ada item yang menunggu validasi.</p>
+        <p className="kartu p-8 text-center">Tidak ada item yang menunggu validasi.</p>
       ) : (
         <div className="grid items-start gap-4 lg:grid-cols-[20rem_1fr]">
-          <ul aria-label="Daftar menunggu" className="max-h-[70vh] overflow-y-auto rounded-lg border">
+          <ul aria-label="Daftar menunggu" className="kartu max-h-[70vh] overflow-y-auto">
             {antrean.map((b) => {
               const aktif = b.id === dipilih.id;
               return (
@@ -31,7 +31,7 @@ export default async function Validasi({
                   <Link
                     href={`/validasi?jenis=${b.slug}&id=${b.id}`}
                     aria-current={aktif ? "true" : undefined}
-                    className={`block min-h-11 p-3 ${aktif ? "bg-muted" : "hover:bg-muted"}`}
+                    className={`block min-h-11 p-3 ${aktif ? "border-l-4 border-primary bg-accent" : "hover:bg-muted"}`}
                   >
                     <strong>{b.pegawai}</strong>
                     <span className="block">
@@ -43,7 +43,7 @@ export default async function Validasi({
               );
             })}
           </ul>
-          <section aria-label="Detail" className="rounded-lg border p-4">
+          <section aria-label="Detail" className="kartu p-5">
             <DetailRekam def={defJenis(dipilih.slug)} baris={dipilih} />
             <Keputusan key={dipilih.id} slug={dipilih.slug} id={dipilih.id} versi={dipilih.versi} />
           </section>

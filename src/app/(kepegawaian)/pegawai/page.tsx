@@ -40,7 +40,7 @@ export default async function DataPegawai({
       <TabelPegawai
         filter={
           // Formulir GET biasa: filter ada di URL, tanpa JavaScript tambahan.
-          <form key={query.toString()} action="/pegawai" className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
+          <form key={query.toString()} action="/pegawai" className="kartu mb-4 grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-6">
             <Input name="q" aria-label="Cari nama atau NIK" placeholder="Cari nama atau NIK..." defaultValue={f.q} className={inputClass} />
             {pilihan.map((p) => (
               <select key={p.name} name={p.name} aria-label={p.label} defaultValue={p.nilai ?? ""} className={selectClass}>

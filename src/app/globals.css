@@ -48,32 +48,32 @@
 }
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
+    --background: #f4f6fb;
+    --foreground: #0f172a;
     --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
+    --card-foreground: #0f172a;
     --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.145 0 0);
-    --primary: #800000; /* merah maroon */
+    --primary: #1e3a8a; /* biru tua */
     --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
+    --secondary: #eef2ff;
     --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
+    --muted: #eef2f9;
+    --muted-foreground: #526077;
+    --accent: #e0e7ff;
     --accent-foreground: oklch(0.205 0 0);
     --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: #a32638;
+    --border: #e2e8f0;
+    --input: #cbd5e1;
+    --ring: #3b6fd8;
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
     --chart-3: oklch(0.439 0 0);
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
+    --radius: 0.75rem;
+    --sidebar: #14275e;
+    --sidebar-foreground: #dbe4ff;
     --sidebar-primary: oklch(0.205 0 0);
     --sidebar-primary-foreground: oklch(0.985 0 0);
     --sidebar-accent: oklch(0.97 0 0);
@@ -105,5 +105,11 @@
     textarea {
       font-size: 16px;
     }
+  }
+}
+
+@layer components {
+  .kartu {
+    @apply rounded-xl border bg-card shadow-sm;
   }
 }

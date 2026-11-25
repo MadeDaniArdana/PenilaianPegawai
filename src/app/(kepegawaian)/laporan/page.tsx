@@ -44,21 +44,21 @@ export default async function HalamanLaporan({ searchParams }: { searchParams: P
 
   return (
     <>
-      <h1 className="mb-3 text-xl font-semibold">Laporan</h1>
+      <h1 className="mb-3 text-2xl font-semibold tracking-tight">Laporan</h1>
       <nav aria-label="Jenis laporan" className="mb-3 flex gap-1 border-b">
         {[["pegawai", "Data Pegawai"], ["pelatihan", "Data Pelatihan"]].map(([v, label]) => (
           <Link
             key={v}
             href={`/laporan?laporan=${v}`}
             aria-current={v === jenis ? "page" : undefined}
-            className={`flex min-h-11 items-center border-b-2 px-3 ${v === jenis ? "border-primary font-semibold text-primary" : "border-transparent"}`}
+            className={`flex min-h-11 items-center border-b-2 px-3 ${v === jenis ? "border-primary font-semibold text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
           >
             {label}
           </Link>
         ))}
       </nav>
 
-      <form key={`${jenis}${query}`} action="/laporan" className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
+      <form key={`${jenis}${query}`} action="/laporan" className="kartu mb-4 grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-6">
         <input type="hidden" name="laporan" value={jenis} />
         {pilihan.map((p) => (
           <select key={p.name} name={p.name} aria-label={p.label} defaultValue={params[p.name] ?? ""} className={selectClass}>
@@ -84,7 +84,7 @@ export default async function HalamanLaporan({ searchParams }: { searchParams: P
         </p>
         <TombolEkspor jenis={jenis} query={query} />
       </div>
-      <div className="rounded-lg border">
+      <div className="kartu overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow>

@@ -21,9 +21,9 @@ export default async function Profil() {
 
   return (
     <>
-      <h1 className="mb-1 text-xl font-semibold">Profil Saya</h1>
+      <h1 className="mb-1 text-2xl font-semibold tracking-tight">Profil Saya</h1>
       <p className="mb-4 text-muted-foreground">Data identitas hanya dapat diubah Kepegawaian.</p>
-      <dl className="grid max-w-xl grid-cols-[8rem_1fr] gap-x-4 gap-y-2 rounded-xl border p-4">
+      <dl className="grid max-w-xl grid-cols-[8rem_1fr] gap-x-4 gap-y-3 kartu p-5">
         {baris.map(([label, isi]) => (
           <div key={label} className="contents">
             <dt className="text-muted-foreground">{label}</dt>

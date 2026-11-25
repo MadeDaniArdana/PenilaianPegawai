@@ -1,6 +1,7 @@
 "use client";
 
 import { flexRender, getCoreRowModel, useReactTable, type ColumnDef } from "@tanstack/react-table";
+import { KeyRound, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -74,8 +75,8 @@ export function TabelPegawai({ filter, rows, total, awalNomor, unit, sort, arah,
       header: "Aksi",
       cell: ({ row: { original: p } }) => (
         <div className="flex items-center gap-1">
-          <Button variant="outline" size="lg" onClick={() => setDialog({ jenis: "edit", row: p })}>
-            Edit
+          <Button variant="outline" size="icon-lg" aria-label="Edit" title="Edit" onClick={() => setDialog({ jenis: "edit", row: p })}>
+            <Pencil aria-hidden />
           </Button>
           <select
             aria-label={`Ubah status ${p.nama}`}
@@ -89,11 +90,11 @@ export function TabelPegawai({ filter, rows, total, awalNomor, unit, sort, arah,
               </option>
             ))}
           </select>
-          <Button variant="outline" size="lg" onClick={() => setDialog({ jenis: "reset", row: p })}>
-            Reset sandi
+          <Button variant="outline" size="icon-lg" aria-label="Reset sandi" title="Reset sandi" onClick={() => setDialog({ jenis: "reset", row: p })}>
+            <KeyRound aria-hidden />
           </Button>
-          <Button variant="destructive" size="lg" onClick={() => setDialog({ jenis: "hapus", row: p })}>
-            Hapus
+          <Button variant="destructive" size="icon-lg" aria-label="Hapus" title="Hapus" onClick={() => setDialog({ jenis: "hapus", row: p })}>
+            <Trash2 aria-hidden />
           </Button>
         </div>
       ),
@@ -127,7 +128,7 @@ export function TabelPegawai({ filter, rows, total, awalNomor, unit, sort, arah,
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-xl font-semibold">Data Pegawai</h1>
+        <h1 className="mr-auto text-2xl font-semibold tracking-tight">Data Pegawai</h1>
         <TombolEkspor jenis="pegawai" query={query} />
         <Button asChild variant="outline" size="lg">
           <Link href="/pegawai/impor">Impor Excel</Link>
@@ -139,7 +140,7 @@ export function TabelPegawai({ filter, rows, total, awalNomor, unit, sort, arah,
       {filter}
       <p className="mb-2 text-muted-foreground">{total} pegawai ditemukan</p>
 
-      <div className="rounded-lg border">
+      <div className="kartu overflow-hidden">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((g) => (
@@ -148,7 +149,7 @@ export function TabelPegawai({ filter, rows, total, awalNomor, unit, sort, arah,
                   <TableHead
                     key={h.id}
                     aria-sort={sort === h.id ? (arah === "asc" ? "ascending" : "descending") : undefined}
-                    className={h.id === "nama" ? "sticky left-0 z-10 bg-background" : undefined}
+                    className={h.id === "nama" ? "sticky left-0 z-10 bg-muted" : h.id === "aksi" ? "sticky right-0 bg-muted max-md:static" : undefined}
                   >
                     {h.id === "no" || h.id === "aksi" ? (
                       flexRender(h.column.columnDef.header, h.getContext())
@@ -167,7 +168,7 @@ export function TabelPegawai({ filter, rows, total, awalNomor, unit, sort, arah,
             {table.getRowModel().rows.map((r) => (
               <TableRow key={r.original.id} className="h-11">
                 {r.getVisibleCells().map((c) => (
-                  <TableCell key={c.id} className={c.column.id === "nama" ? "sticky left-0 bg-background font-medium" : undefined}>
+                  <TableCell key={c.id} className={c.column.id === "nama" ? "sticky left-0 bg-card font-medium" : c.column.id === "aksi" ? "sticky right-0 border-l bg-card max-md:static" : undefined}>
                     {flexRender(c.column.columnDef.cell, c.getContext())}
                   </TableCell>
                 ))}

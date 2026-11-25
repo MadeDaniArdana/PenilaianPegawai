@@ -75,11 +75,11 @@ export default async function DataRekam({
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-xl font-semibold">Data {def.label}</h1>
+        <h1 className="mr-auto text-2xl font-semibold tracking-tight">Data {def.label}</h1>
         {pelatihan && <TombolEkspor jenis="pelatihan" query={keHalaman(1).split("?")[1] ?? ""} />}
       </div>
       {pelatihan && <p className="mb-2 text-muted-foreground">Ekspor memakai filter di bawah dan hanya memuat data Diterima.</p>}
-      <form key={keHalaman(1)} action={`/data/${def.slug}`} className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
+      <form key={keHalaman(1)} action={`/data/${def.slug}`} className="kartu mb-4 grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-6">
         <Input name="q" aria-label="Cari peserta atau nama" placeholder="Cari peserta atau nama..." defaultValue={f.q} className={inputClass} />
         {pilihan.map((p) => (
           <select key={p.name} name={p.name} aria-label={p.label} defaultValue={p.nilai ?? ""} className={selectClass}>

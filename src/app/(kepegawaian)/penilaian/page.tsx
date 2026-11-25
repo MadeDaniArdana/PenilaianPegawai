@@ -15,7 +15,7 @@ export default async function Penilaian({ searchParams }: { searchParams: Promis
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-xl font-semibold">Penilaian</h1>
+        <h1 className="mr-auto text-2xl font-semibold tracking-tight">Penilaian</h1>
         {!periode.ditutup && (
           <TombolPenilaian periodeId={periode.id} nama={nama.replace(" (aktif)", "")} jumlah={rows.length} aktif={periode.aktif} />
         )}
@@ -26,12 +26,12 @@ export default async function Penilaian({ searchParams }: { searchParams: Promis
           ? "Periode ditutup: nilai berikut adalah salinan saat penutupan."
           : `Nilai sementara, dihitung dari data berstatus Diterima.${belum ? ` ${belum} pegawai belum punya nilai kinerja.` : ""}`}
       </p>
-      <div className="rounded-lg border">
+      <div className="kartu overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow>
               {["Nama", "Unit Kerja", "Pendidikan", "Kompetensi", "Kinerja", "Total", "Predikat", "Talent pool"].map((h, i) => (
-                <TableHead key={h} className={i === 0 ? "sticky left-0 z-10 bg-background" : undefined}>
+                <TableHead key={h} className={i === 0 ? "sticky left-0 z-10 bg-muted" : undefined}>
                   {h}
                 </TableHead>
               ))}
@@ -40,7 +40,7 @@ export default async function Penilaian({ searchParams }: { searchParams: Promis
           <TableBody>
             {rows.map((r) => (
               <TableRow key={r.pegawaiId} className="h-11">
-                <TableCell className="sticky left-0 bg-background font-medium">{r.nama}</TableCell>
+                <TableCell className="sticky left-0 bg-card font-medium">{r.nama}</TableCell>
                 <TableCell>{r.unitKerja}</TableCell>
                 <TableCell>{angka(r.nilaiPendidikan)}</TableCell>
                 <TableCell>{angka(r.nilaiKompetensi)}</TableCell>

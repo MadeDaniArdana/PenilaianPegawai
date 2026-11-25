@@ -58,7 +58,7 @@ export function Impor() {
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-xl font-semibold">Impor Data Pegawai</h1>
+        <h1 className="mr-auto text-2xl font-semibold tracking-tight">Impor Data Pegawai</h1>
         <Button asChild variant="outline" size="lg">
           <Link href="/pegawai">Kembali</Link>
         </Button>
@@ -116,7 +116,7 @@ export function Impor() {
               {proses ? "Menyimpan..." : `Simpan ${valid} baris valid`}
             </Button>
           </div>
-          <div className="rounded-lg border">
+          <div className="kartu overflow-hidden">
             <Table>
               <TableHeader>
                 <TableRow>

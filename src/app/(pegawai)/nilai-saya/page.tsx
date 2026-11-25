@@ -27,7 +27,7 @@ export default async function NilaiSaya({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <h1 className="mb-3 text-xl font-semibold">Nilai Saya - {nama}</h1>
+      <h1 className="mb-3 text-2xl font-semibold tracking-tight">Nilai Saya - {nama}</h1>
       <PilihPeriode action="/nilai-saya" pilihan={pilihan} nilai={periode.id} />
       {!nilai ? (
         <p>Tidak ada nilai Anda pada periode ini.</p>
@@ -39,7 +39,7 @@ export default async function NilaiSaya({ searchParams }: { searchParams: Promis
               ["Kompetensi", angka(nilai.nilaiKompetensi), bobot.kompetensi],
               ["Kinerja", nilai.adaKinerja ? angka(nilai.nilaiKinerja) : "Belum diinput", bobot.kinerja],
             ].map(([judul, isi, b]) => (
-              <div key={judul} className="rounded-xl border p-4 text-center">
+              <div key={judul} className="kartu border-t-4 border-t-primary p-4 text-center">
                 <div className="text-muted-foreground">{judul}</div>
                 <div className="text-2xl font-semibold">{isi}</div>
                 <div className="text-xs">bobot {b}%</div>
@@ -47,12 +47,12 @@ export default async function NilaiSaya({ searchParams }: { searchParams: Promis
             ))}
           </div>
           {nilai.adaKinerja ? (
-            <p className="rounded-xl border p-4 text-base">
+            <p className="kartu p-4 text-base">
               <strong>Total {angka(nilai.total)}</strong> · Predikat: {LABEL_PREDIKAT[nilai.predikat]} · Potensi{" "}
               {LABEL_POTENSI[nilai.tingkatPotensi]} / Kinerja {LABEL_KINERJA[nilai.tingkatKinerja]}
             </p>
           ) : (
-            <p className="rounded-xl border p-4">Total dan predikat muncul setelah nilai kinerja diinput Kepegawaian.</p>
+            <p className="kartu p-4">Total dan predikat muncul setelah nilai kinerja diinput Kepegawaian.</p>
           )}
           <div>
             <h2 className="font-semibold">Rincian kompetensi</h2>

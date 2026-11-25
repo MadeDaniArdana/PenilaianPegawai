@@ -41,12 +41,12 @@ export function TabelPeriode({ rows }: { rows: Baris[] }) {
   return (
     <>
       <div className="mb-3 flex items-center gap-2">
-        <h1 className="mr-auto text-xl font-semibold">Periode</h1>
+        <h1 className="mr-auto text-2xl font-semibold tracking-tight">Periode</h1>
         <Button size="lg" onClick={() => setForm("baru")}>
           + Tambah
         </Button>
       </div>
-      <div className="rounded-lg border">
+      <div className="kartu overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow>

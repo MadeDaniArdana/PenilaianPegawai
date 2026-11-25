@@ -1,5 +1,6 @@
 "use client";
 
+import { Eye, Pencil, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -37,25 +38,29 @@ export function DaftarRekam({ slug, rows, admin, peserta, namaSendiri, bukaTamba
           + Tambah {def.label}
         </Button>
       </div>
-      <div className="rounded-lg border">
+      <div className="kartu overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow>
-              {admin && <TableHead className="sticky left-0 z-10 bg-background">Peserta</TableHead>}
+              {admin && <TableHead className="sticky left-0 z-10 bg-muted">Peserta</TableHead>}
               {admin && <TableHead>Unit Kerja</TableHead>}
+              <TableHead>Status</TableHead>
               {def.isian.map((f) => (
                 <TableHead key={f.name}>{f.label}</TableHead>
               ))}
               <TableHead>Bukti</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Aksi</TableHead>
+              <TableHead className="sticky right-0 bg-muted max-md:static">Aksi</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.map((b) => (
               <TableRow key={b.id} className="h-11">
-                {admin && <TableCell className="sticky left-0 bg-background font-medium">{b.pegawai}</TableCell>}
+                {admin && <TableCell className="sticky left-0 bg-card font-medium">{b.pegawai}</TableCell>}
                 {admin && <TableCell>{b.unit}</TableCell>}
+                <TableCell className="max-w-56 whitespace-normal">
+                  <StatusValidasiBadge status={b.status} />
+                  {b.status === "DITOLAK" && b.catatan && <p className="mt-1 text-xs text-red-900">{b.catatan}</p>}
+                </TableCell>
                 {def.isian.map((f) => (
                   <TableCell key={f.name} className="max-w-64 whitespace-normal">
                     {tampil(def, f.name, b.nilai[f.name])}
@@ -70,23 +75,25 @@ export function DaftarRekam({ slug, rows, admin, peserta, namaSendiri, bukaTamba
                     "-"
                   )}
                 </TableCell>
-                <TableCell className="max-w-72 whitespace-normal">
-                  <StatusValidasiBadge status={b.status} />
-                  {b.status === "DITOLAK" && b.catatan && <p className="mt-1 text-xs text-red-900">{b.catatan}</p>}
-                </TableCell>
-                <TableCell>
+                <TableCell className="sticky right-0 border-l bg-card max-md:static">
                   <div className="flex items-center gap-1">
-                    <Button variant="ghost" size="lg" onClick={() => setDialog({ jenis: "lihat", baris: b })}>
-                      Lihat
+                    <Button variant="ghost" size="icon-lg" aria-label="Lihat" title="Lihat" onClick={() => setDialog({ jenis: "lihat", baris: b })}>
+                      <Eye aria-hidden />
                     </Button>
-                    {(admin || b.status !== "DITERIMA") && (
-                      <Button variant="outline" size="lg" onClick={() => setDialog({ jenis: "edit", baris: b })}>
-                        {!admin && b.status === "DITOLAK" ? "Perbaiki" : "Edit"}
-                      </Button>
-                    )}
+                    {(admin || b.status !== "DITERIMA") &&
+                      (!admin && b.status === "DITOLAK" ? (
+                        // Tetap berteks: ini aksi yang ditunggu dari pegawai
+                        <Button size="lg" onClick={() => setDialog({ jenis: "edit", baris: b })}>
+                          Perbaiki
+                        </Button>
+                      ) : (
+                        <Button variant="outline" size="icon-lg" aria-label="Edit" title="Edit" onClick={() => setDialog({ jenis: "edit", baris: b })}>
+                          <Pencil aria-hidden />
+                        </Button>
+                      ))}
                     {(admin || b.status === "DRAF") && (
-                      <Button variant="destructive" size="lg" onClick={() => setDialog({ jenis: "hapus", baris: b })}>
-                        Hapus
+                      <Button variant="destructive" size="icon-lg" aria-label="Hapus" title="Hapus" onClick={() => setDialog({ jenis: "hapus", baris: b })}>
+                        <Trash2 aria-hidden />
                       </Button>
                     )}
                     {!admin && b.status === "DITERIMA" && (

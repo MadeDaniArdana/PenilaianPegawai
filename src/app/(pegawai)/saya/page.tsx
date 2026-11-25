@@ -13,7 +13,7 @@ export default async function BerandaPegawai() {
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-xl font-semibold">Beranda</h1>
+        <h1 className="mr-auto text-2xl font-semibold tracking-tight">Beranda</h1>
         <Button asChild size="lg">
           <Link href="/rekam-jejak?tab=pelatihan&tambah=1">+ Tambah Pelatihan</Link>
         </Button>
@@ -39,7 +39,7 @@ export default async function BerandaPegawai() {
         <h2 className="mb-2 font-semibold">Kelengkapan data</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {ringkasan.map((r) => (
-            <Link key={r.slug} href={`/rekam-jejak?tab=${r.slug}`} className="rounded-xl border p-4 hover:bg-muted">
+            <Link key={r.slug} href={`/rekam-jejak?tab=${r.slug}`} className="kartu p-4 transition hover:border-primary hover:shadow-md">
               <div className="text-muted-foreground">{r.label}</div>
               <div className="text-2xl font-semibold">{r.rows.length || "Belum diisi"}</div>
               <div className="text-xs">

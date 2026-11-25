@@ -8,7 +8,7 @@ export default async function Kinerja({ searchParams }: { searchParams: Promise<
   const { periode, pilihan } = await pilihPeriode((await searchParams).periode);
   return (
     <>
-      <h1 className="mb-3 text-xl font-semibold">Kinerja</h1>
+      <h1 className="mb-3 text-2xl font-semibold tracking-tight">Kinerja</h1>
       {!periode ? (
         <p>Belum ada periode. Buat di menu Periode.</p>
       ) : (

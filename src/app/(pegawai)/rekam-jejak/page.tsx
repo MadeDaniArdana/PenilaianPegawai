@@ -18,14 +18,14 @@ export default async function RekamJejak({
 
   return (
     <>
-      <h1 className="mb-3 text-xl font-semibold">Rekam Jejak Saya</h1>
+      <h1 className="mb-3 text-2xl font-semibold tracking-tight">Rekam Jejak Saya</h1>
       <nav aria-label="Jenis rekam jejak" className="mb-3 flex gap-1 overflow-x-auto border-b">
         {DAFTAR_JENIS.map((d) => (
           <Link
             key={d.slug}
             href={`/rekam-jejak?tab=${d.slug}`}
             aria-current={d.slug === def.slug ? "page" : undefined}
-            className={`flex min-h-11 shrink-0 items-center border-b-2 px-3 ${d.slug === def.slug ? "border-primary font-semibold text-primary" : "border-transparent"}`}
+            className={`flex min-h-11 shrink-0 items-center border-b-2 px-3 ${d.slug === def.slug ? "border-primary font-semibold text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
           >
             {d.label}
           </Link>

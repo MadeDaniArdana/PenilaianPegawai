@@ -29,7 +29,7 @@ export default async function TalentPool({
 
   return (
     <>
-      <h1 className="mb-3 text-xl font-semibold">Talent Pool</h1>
+      <h1 className="mb-3 text-2xl font-semibold tracking-tight">Talent Pool</h1>
       <PilihPeriode action="/talent-pool" pilihan={pilihan} nilai={periode.id}>
         <select name="unit" aria-label="Unit Kerja" defaultValue={unitDipilih?.id ?? ""} className={`${selectClass} max-w-64`}>
           <option value="">Semua Unit Kerja</option>
@@ -46,7 +46,7 @@ export default async function TalentPool({
         melihat daftar nama.
       </p>
 
-      <div className="overflow-x-auto">
+      <div className="kartu overflow-x-auto p-3">
         <table className="w-full min-w-xl border-collapse text-center">
           <caption className="sr-only">Matriks potensi dan kinerja</caption>
           <thead>

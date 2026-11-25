@@ -43,7 +43,7 @@ function BarisKinerja({ periodeId, terkunci, awal }: { periodeId: string; terkun
 
   return (
     <TableRow className="h-11">
-      <TableCell className="sticky left-0 bg-background font-medium">{awal.nama}</TableCell>
+      <TableCell className="sticky left-0 bg-card font-medium">{awal.nama}</TableCell>
       <TableCell>{awal.unit}</TableCell>
       <TableCell>{isian("Ketercapaian Progja", progja, setProgja)}</TableCell>
       <TableCell>{isian("Kuesioner", kuesioner, setKuesioner)}</TableCell>
@@ -65,11 +65,11 @@ function BarisKinerja({ periodeId, terkunci, awal }: { periodeId: string; terkun
 
 export function TabelKinerja({ periodeId, terkunci, rows }: { periodeId: string; terkunci: boolean; rows: Baris[] }) {
   return (
-    <div className="rounded-lg border">
+    <div className="kartu overflow-hidden">
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="sticky left-0 z-10 bg-background">Nama</TableHead>
+            <TableHead className="sticky left-0 z-10 bg-muted">Nama</TableHead>
             <TableHead>Unit Kerja</TableHead>
             <TableHead>Ketercapaian Progja</TableHead>
             <TableHead>Kuesioner</TableHead>

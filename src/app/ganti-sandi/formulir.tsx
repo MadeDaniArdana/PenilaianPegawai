@@ -16,8 +16,9 @@ const ISIAN = [
 export function Formulir({ wajib }: { wajib: boolean }) {
   const [state, action, proses] = useActionState(gantiSandiAction, {});
   return (
-    <main className="mx-auto grid min-h-screen w-full max-w-sm content-center gap-4 p-4">
-      <h1 className="text-xl font-semibold">Ganti Kata Sandi</h1>
+    <main className="mx-auto grid min-h-screen w-full max-w-md content-center p-4">
+      <div className="kartu grid gap-4 p-6">
+      <h1 className="text-2xl font-semibold tracking-tight">Ganti Kata Sandi</h1>
       {wajib && <p>Ini login pertama Anda. Ganti kata sandi awal sebelum melanjutkan.</p>}
       <form action={action} className="grid gap-4">
         {ISIAN.map((f) => (
@@ -45,6 +46,7 @@ export function Formulir({ wajib }: { wajib: boolean }) {
           <Link href="/">Kembali</Link>
         </Button>
       )}
+      </div>
     </main>
   );
 }

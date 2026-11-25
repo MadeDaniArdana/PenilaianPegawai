@@ -47,7 +47,7 @@ export function Lonceng() {
       >
         <Bell aria-hidden className="size-5" />
         {data.belum > 0 && (
-          <span data-testid="jumlah-notifikasi" className="rounded-full bg-white px-1.5 text-xs font-bold text-primary">
+          <span data-testid="jumlah-notifikasi" className="rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">
             {data.belum}
           </span>
         )}

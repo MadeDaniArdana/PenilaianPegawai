@@ -48,7 +48,7 @@ export function FormKonfigurasi({
 
   return (
     <div className="grid max-w-3xl gap-6">
-      <h1 className="text-xl font-semibold">Skor dan Bobot</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Skor dan Bobot</h1>
       <p className="rounded-lg bg-yellow-50 p-3 text-yellow-900">{DAMPAK}</p>
 
       <form
@@ -77,7 +77,7 @@ export function FormKonfigurasi({
         <p className="text-muted-foreground">Skor 0-100. Kosongkan bila belum diberi skor (item tidak dihitung).</p>
         <div className="grid gap-4 sm:grid-cols-2">
           {(Object.keys(KELOMPOK_SKOR) as Kelompok[]).map((kelompok) => (
-            <fieldset key={kelompok} className="grid content-start gap-1 rounded-lg border p-3">
+            <fieldset key={kelompok} className="grid content-start gap-1 kartu p-3">
               <legend className="px-1 font-medium">{KELOMPOK_SKOR[kelompok].label}</legend>
               {nilaiSkor.map((s, i) =>
                 s.kelompok !== kelompok ? null : (
