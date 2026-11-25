@@ -30,17 +30,21 @@ const IKON: Record<string, typeof Home> = {
 
 export type ItemMenu = { href: string; label: string; grup?: string; jumlah?: number };
 
-export function Menu({ item }: { item: ItemMenu[] }) {
+export function Menu({ item, pilih }: { item: ItemMenu[]; pilih: () => void }) {
   const path = usePathname();
   return (
-    <nav aria-label="Menu utama" className="flex gap-1 overflow-x-auto p-2 [scrollbar-width:none] md:flex-1 md:flex-col md:overflow-y-auto md:p-3">
+    <nav
+      aria-label="Menu utama"
+      onClick={pilih}
+      className="flex min-h-0 flex-1 flex-col gap-1 overflow-x-hidden overflow-y-auto p-3 [scrollbar-width:none] ciut:px-2"
+    >
       {item.map((m) => {
         const aktif = path === m.href || path.startsWith(`${m.href}/`);
         const Ikon = IKON[m.href] ?? Home;
         return (
           <div key={m.href} className="contents">
             {m.grup && (
-              <p className="hidden px-3 pt-3 pb-1 text-[0.7rem] font-semibold tracking-wider text-sidebar-foreground/60 uppercase md:block">
+              <p className="shrink-0 px-3 pt-3 pb-1 text-[0.7rem] font-semibold tracking-wider text-sidebar-foreground/60 uppercase ciut:mx-2 ciut:my-1 ciut:h-px ciut:overflow-hidden ciut:bg-white/20 ciut:p-0 ciut:text-transparent">
                 {m.grup}
               </p>
             )}
@@ -48,14 +52,15 @@ export function Menu({ item }: { item: ItemMenu[] }) {
               href={m.href}
               aria-current={aktif ? "page" : undefined}
               aria-label={m.jumlah ? `${m.label} (${m.jumlah})` : undefined}
-              className={`flex min-h-11 shrink-0 items-center gap-3 rounded-lg px-3 outline-none focus-visible:ring-3 focus-visible:ring-white/60 md:min-h-9 ${
+              title={m.label}
+              className={`relative flex min-h-11 shrink-0 items-center gap-3 rounded-lg px-3 ciut:justify-center ciut:px-0 outline-none focus-visible:ring-3 focus-visible:ring-white/60 md:min-h-9 ${
                 aktif ? "bg-white font-semibold text-primary shadow-sm" : "text-sidebar-foreground hover:bg-white/10"
               }`}
             >
               <Ikon aria-hidden className="size-4 shrink-0" />
-              <span>{m.label}</span>
+              <span className="ciut:sr-only">{m.label}</span>
               {!!m.jumlah && (
-                <span aria-hidden className="ml-auto rounded-full bg-amber-400 px-2 text-xs font-bold text-slate-900">
+                <span aria-hidden className="ml-auto rounded-full bg-amber-400 px-2 text-xs font-bold text-slate-900 ciut:absolute ciut:top-0 ciut:right-0 ciut:px-1.5">
                   {m.jumlah}
                 </span>
               )}

@@ -1,4 +1,5 @@
 import { CalendarDays, ChevronDown, KeyRound, LogOut } from "lucide-react";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import type { Sesi } from "@/lib/rbac";
@@ -6,7 +7,8 @@ import { keluarAction } from "@/modules/akun/actions";
 import { labelPeriodeAktif } from "@/modules/periode/queries";
 import { jumlahMenunggu } from "@/modules/validasi/queries";
 import { Lonceng } from "./lonceng";
-import { Menu, type ItemMenu } from "./menu";
+import type { ItemMenu } from "./menu";
+import { Sidebar } from "./sidebar";
 
 // Hanya halaman yang sudah ada yang ditampilkan. `grup` = judul kelompok di atas item itu.
 const MENU: Record<Sesi["peran"], ItemMenu[]> = {
@@ -36,20 +38,10 @@ const MENU: Record<Sesi["peran"], ItemMenu[]> = {
 export async function Kerangka({ sesi, children }: { sesi: Sesi; children: React.ReactNode }) {
   const menunggu = sesi.peran === "KEPEGAWAIAN" ? await jumlahMenunggu() : 0;
   const menu = MENU[sesi.peran].map((m) => (m.href === "/validasi" ? { ...m, jumlah: menunggu } : m));
+  const awalKecil = (await cookies()).get("menu_kecil")?.value === "1";
   return (
-    <div className="min-h-screen md:flex">
-      <aside className="flex flex-col bg-sidebar text-sidebar-foreground md:sticky md:top-0 md:h-screen md:w-60 md:shrink-0">
-        <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
-          <span aria-hidden className="grid size-9 place-items-center rounded-lg bg-white text-sm font-bold text-primary">
-            UTI
-          </span>
-          <span className="leading-tight">
-            <span className="block font-semibold text-white">Penilaian Kinerja</span>
-            <span className="block text-xs">Pegawai UTI</span>
-          </span>
-        </div>
-        <Menu item={menu} />
-      </aside>
+    <div className="flex min-h-screen">
+      <Sidebar item={menu} awalKecil={awalKecil} />
 
       <div className="min-w-0 flex-1">
         <header className="sticky top-0 z-30 flex flex-wrap items-center justify-end gap-x-4 gap-y-1 border-b bg-card px-4 py-2 md:px-6">
