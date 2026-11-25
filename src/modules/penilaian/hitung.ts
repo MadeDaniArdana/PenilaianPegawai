@@ -41,6 +41,26 @@ export async function muatKonfigurasi(tx: Tx): Promise<Konfigurasi> {
 
 const dua = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
+/** Item rekam jejak yang dihitung pada sebuah periode. */
+export function itemSampai(periode: { selesai: Date }) {
+  const tahunAkhir = periode.selesai.getUTCFullYear();
+  const diterima = { status: "DITERIMA" as const };
+  return {
+    pendidikan: { where: { ...diterima, tahunLulus: { lte: tahunAkhir } } },
+    pelatihan: {
+      where: {
+        ...diterima,
+        OR: [
+          { tanggalSelesai: { lte: periode.selesai } },
+          { tanggalSelesai: null, tanggalMulai: { lte: periode.selesai } },
+        ],
+      },
+    },
+    prestasi: { where: { ...diterima, tahun: { lte: tahunAkhir } } },
+    organisasi: { where: { ...diterima, tahun: { lte: tahunAkhir } } },
+  };
+}
+
 /**
  * Nilai satu atau banyak pegawai untuk satu periode. Hanya item DITERIMA s.d. akhir periode:
  * pelatihan menurut tanggal selesai (atau mulai); item bertahun saja menurut tahun akhir periode.
@@ -51,26 +71,13 @@ export async function hitungPeriode(
   cfg: Konfigurasi,
   pegawaiId?: string,
 ) {
-  const tahunAkhir = periode.selesai.getUTCFullYear();
-  const diterima = { status: "DITERIMA" as const };
   const pegawai = await tx.pegawai.findMany({
     where: { id: pegawaiId, status: "AKTIF", dihapusPada: null },
     orderBy: { nama: "asc" },
     include: {
       unitKerja: true,
       kinerja: { where: { periodeId: periode.id } },
-      pendidikan: { where: { ...diterima, tahunLulus: { lte: tahunAkhir } } },
-      pelatihan: {
-        where: {
-          ...diterima,
-          OR: [
-            { tanggalSelesai: { lte: periode.selesai } },
-            { tanggalSelesai: null, tanggalMulai: { lte: periode.selesai } },
-          ],
-        },
-      },
-      prestasi: { where: { ...diterima, tahun: { lte: tahunAkhir } } },
-      organisasi: { where: { ...diterima, tahun: { lte: tahunAkhir } } },
+      ...itemSampai(periode),
     },
   });
 

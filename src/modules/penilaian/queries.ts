@@ -11,6 +11,16 @@ export async function pilihPeriode(id?: string) {
   return { periode: dipilih, nama: dipilih ? label(dipilih) : "", pilihan: semua.map((p) => ({ id: p.id, label: label(p) })) };
 }
 
+/** Periode terbaru yang sudah punya angka, agar dasbor tidak kosong di awal semester. */
+export async function periodeBerdata() {
+  const p = await db.periode.findFirst({
+    where: { OR: [{ ditutup: true }, { kinerja: { some: {} } }] },
+    orderBy: { mulai: "desc" },
+    select: { id: true },
+  });
+  return p?.id;
+}
+
 /** Bentuk baris yang sama untuk periode terbuka (dihitung saat dibaca) dan tertutup (snapshot). */
 export type BarisNilai = {
   pegawaiId: string;
