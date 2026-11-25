@@ -37,6 +37,14 @@ npx playwright install chromium && npm run test:e2e
 docker compose -p kinerja-e2e -f docker-compose.yml -f docker-compose.e2e.yml down -v
 ```
 
+## Data uji dari spreadsheet lama
+
+Memuat berkas "FTIK - TENAGA KEPENDIDIKAN" (pegawai, rekam jejak, nilai kinerja) ke database pada `DATABASE_URL`. **Hanya untuk pengembangan**: sebagian isian dikarang (NIK `DUMMY-<baris>`, tanggal pelatihan, tahun lulus, berkas bukti). Aman diulang.
+
+```
+npx tsx --conditions=react-server scripts/muat-contoh.ts "FTIK - TENAGA KEPENDIDIKAN (sertikom).xlsx"
+```
+
 ## Bukti
 
 Maksimal 5 MB. Tipe dikenali dari isi berkas: PDF, JPG, PNG, GIF, WEBP, BMP, TIFF, HEIC, Word/Excel/PowerPoint, OpenDocument, RTF. Berkas eksekusi, skrip, teks polos, ZIP biasa, dan dokumen bermakro ditolak.

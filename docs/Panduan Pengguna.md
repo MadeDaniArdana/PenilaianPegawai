@@ -40,6 +40,6 @@
 
 **Akhir semester**
 1. **Kinerja**: isi Ketercapaian Progja dan Kuesioner (0-100) tiap pegawai aktif, simpan per baris.
-2. **Penilaian** dan **Talent Pool**: tinjau hasilnya.
+2. **Penilaian**: tinjau hasilnya, termasuk kolom Talent pool.
 3. **Penilaian > Tutup Periode**. Ditolak bila masih ada pegawai aktif tanpa nilai kinerja. **Penutupan tidak dapat dibatalkan.**
 4. **Laporan**: pilih jenis, atur filter, unduh PDF atau Excel.

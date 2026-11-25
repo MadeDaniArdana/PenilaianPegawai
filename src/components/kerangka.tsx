@@ -20,7 +20,6 @@ const MENU: Record<Sesi["peran"], ItemMenu[]> = {
     { href: "/data/organisasi", label: "Organisasi" },
     { href: "/kinerja", label: "Kinerja", grup: "Penilaian" },
     { href: "/penilaian", label: "Penilaian" },
-    { href: "/talent-pool", label: "Talent Pool" },
     { href: "/laporan", label: "Laporan" },
     { href: "/konfigurasi/periode", label: "Periode", grup: "Konfigurasi" },
     { href: "/konfigurasi/penilaian", label: "Skor dan Bobot" },

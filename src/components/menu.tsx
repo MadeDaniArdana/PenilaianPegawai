@@ -2,7 +2,7 @@
 
 import {
   Award, BookOpen, Building2, CalendarDays, CheckCircle2, ClipboardList, FileText, Gauge,
-  GraduationCap, Grid3x3, Home, SlidersHorizontal, Trophy, User, Users,
+  GraduationCap, Home, SlidersHorizontal, Trophy, User, Users,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -22,7 +22,6 @@ const IKON: Record<string, typeof Home> = {
   "/kinerja": Gauge,
   "/penilaian": Award,
   "/nilai-saya": Award,
-  "/talent-pool": Grid3x3,
   "/laporan": FileText,
   "/konfigurasi/periode": CalendarDays,
   "/konfigurasi/penilaian": SlidersHorizontal,
@@ -34,7 +33,7 @@ export type ItemMenu = { href: string; label: string; grup?: string; jumlah?: nu
 export function Menu({ item }: { item: ItemMenu[] }) {
   const path = usePathname();
   return (
-    <nav aria-label="Menu utama" className="flex gap-1 overflow-x-auto p-2 md:flex-1 md:flex-col md:overflow-y-auto md:p-3">
+    <nav aria-label="Menu utama" className="flex gap-1 overflow-x-auto p-2 [scrollbar-width:none] md:flex-1 md:flex-col md:overflow-y-auto md:p-3">
       {item.map((m) => {
         const aktif = path === m.href || path.startsWith(`${m.href}/`);
         const Ikon = IKON[m.href] ?? Home;
