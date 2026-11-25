@@ -69,6 +69,24 @@ describe("hitungPenilaian", () => {
     expect(h.nPendidikan).toBe(0);
   });
 
+  it("semua komponen melebihi batas: total tepat 100, tidak lebih", () => {
+    const h = hitungPenilaian(
+      {
+        pendidikan: [{ jenjang: "S3" }, { jenjang: "S2" }],
+        pelatihan: Array.from({ length: 20 }, (_, i) => ({
+          kategori: i % 2 ? "SERTIFIKASI_KOMPETENSI" : "INTERNAL",
+          level: "INTERNASIONAL",
+        })),
+        prestasi: Array.from({ length: 20 }, () => ({ level: "NASIONAL", hasil: "JUARA" })),
+        organisasi: Array.from({ length: 20 }, () => ({ peran: "KETUA" })),
+      },
+      { progja: 100, kuesioner: 100 },
+      cfg,
+    );
+    expect(h.nKompetensi).toBe(100);
+    expect(h.total).toBe(100);
+  });
+
   it("batas ambang predikat", () => {
     expect([44.99, 45, 65, 85].map((n) => tingkat(n, cfg.ambang))).toEqual([0, 1, 2, 3]);
   });

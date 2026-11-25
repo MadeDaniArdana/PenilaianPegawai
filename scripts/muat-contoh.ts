@@ -109,7 +109,7 @@ async function main() {
       });
     });
 
-    const pelatihan = (kategori: string, level: string, t: string, jenis: string, lembaga: string) =>
+    const pelatihan = (kategori: string, level: string, t: string, lembaga: string, jenis = tanpaTahun(t)) =>
       rekam.pelatihan.push({
         kategori,
         level,
@@ -120,10 +120,10 @@ async function main() {
         tanggalSelesai: "",
       });
     const kampus = "Universitas Teknokrat Indonesia";
-    for (const t of kol("F")) pelatihan("INTERNAL", "LOKAL", t, "Wajib", kampus);
-    for (const t of kol("G")) pelatihan("INTERNAL", "LOKAL", t, "Pilihan", kampus);
+    // Kolom F dan G sama-sama level lokal: penilaian hanya mengenal level, tidak ada wajib/pilihan.
+    for (const t of [...kol("F"), ...kol("G")]) pelatihan("INTERNAL", "LOKAL", t, kampus);
     for (const [k, level] of [["H", "REGIONAL"], ["I", "NASIONAL"], ["J", "INTERNASIONAL"]]) {
-      for (const t of kol(k)) pelatihan("EKSTERNAL", level, t, "Pilihan", "Penyelenggara eksternal");
+      for (const t of kol(k)) pelatihan("EKSTERNAL", level, t, "Penyelenggara eksternal");
     }
     for (const t of kol("K")) {
       const level = sel(rj, `N${n}`).toUpperCase();
@@ -131,8 +131,8 @@ async function main() {
         "SERTIFIKASI_KOMPETENSI",
         ["LOKAL", "REGIONAL", "INTERNASIONAL"].includes(level) ? level : "NASIONAL",
         t,
-        sel(rj, `L${n}`) || "Sertifikasi",
         sel(rj, `M${n}`) || "BNSP",
+        sel(rj, `L${n}`) || "Sertifikasi",
       );
     }
 
