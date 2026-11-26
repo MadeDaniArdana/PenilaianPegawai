@@ -53,7 +53,7 @@ export function rincianKompetensi(item: ItemDiterima, cfg: Konfigurasi) {
         cfg.bobot.prestasi, h.nPrestasi,
       ),
       kelompok(
-        "Organisasi/Kepanitiaan",
+        "Organisasi / Kepanitiaan",
         baris(PERAN, s.organisasi, item.organisasi.map((o) => o.peran)),
         cfg.bobot.organisasi, h.nOrganisasi,
       ),

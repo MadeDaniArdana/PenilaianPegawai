@@ -31,7 +31,114 @@ const s = StyleSheet.create({
   gambar: { height: 46, width: 120, objectFit: "contain", objectPositionX: 0 },
   nama: { fontFamily: "Helvetica-Bold", marginTop: 2 },
   nomor: { position: "absolute", bottom: 18, right: 28 },
+  // Matriks kompetensi
+  m: { borderRightWidth: 0.6, borderBottomWidth: 0.6, borderColor: GARIS, justifyContent: "center", alignItems: "center", paddingHorizontal: 2 },
+  mBaris: { flexDirection: "row", height: 11.5 },
+  tebal: { fontFamily: "Helvetica-Bold" },
 });
+
+const MUDA = { biru: "#9fc5e8", kuning: "#ffe599", jingga: "#f9cb9c", hijau: "#d9ead3", abu: "#d9d9d9" };
+const PER_HALAMAN = 10;
+const LEBAR = { grup: 80, label: 105, skor: 36, jumlah: 36, nilai: 54 };
+const ORANG = LEBAR.jumlah + LEBAR.nilai;
+const KIRI = LEBAR.grup + LEBAR.label + LEBAR.skor;
+const bulat = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
+
+function Sel({ w, h, warna, tebal, kiri, children }: { w: number; h?: number; warna?: string; tebal?: boolean; kiri?: boolean; children?: React.ReactNode }) {
+  return (
+    <View style={[s.m, { width: w }, h ? { height: h } : {}, warna ? { backgroundColor: warna } : {}, kiri ? { alignItems: "flex-start" } : {}]}>
+      <Text style={[{ textAlign: kiri ? "left" : "center" }, tebal ? s.tebal : {}]}>{children}</Text>
+    </View>
+  );
+}
+
+/** Matriks seperti lembar "NILAI KOMPETENSI", A3, sepuluh pegawai per halaman. */
+function pdfMatriks(l: Laporan, m: NonNullable<Laporan["matriks"]>, kepala: React.ReactNode, tanda: React.ReactNode): Promise<Buffer> {
+  const halaman = Math.max(1, Math.ceil(m.orang.length / PER_HALAMAN));
+  return renderToBuffer(
+    <Document title={l.judul} author={kop().universitas}>
+      {Array.from({ length: halaman }, (_, h) => {
+        const awal = h * PER_HALAMAN;
+        const orang = m.orang.slice(awal, awal + PER_HALAMAN);
+        const potong = <T,>(x: T[]) => x.slice(awal, awal + PER_HALAMAN);
+        return (
+          <Page key={h} size="A3" orientation="landscape" style={[s.halaman, { fontSize: 7.5 }]}>
+            {kepala}
+            {!orang.length ? (
+              <Text>Tidak ada data untuk filter ini.</Text>
+            ) : (
+              <View style={{ width: KIRI + orang.length * ORANG, alignSelf: "center" }}>
+                <View style={[s.baris, s.tabel, { borderTopWidth: 0.8 }]}>
+                  <Sel w={LEBAR.grup + LEBAR.label} warna={MUDA.biru} tebal>VARIABEL KOMPETENSI</Sel>
+                  <Sel w={LEBAR.skor} warna={MUDA.biru} tebal>Bobot Nilai</Sel>
+                  <View>
+                    <Sel w={orang.length * ORANG} h={13} warna={MUDA.biru} tebal>NAMA TENAGA KEPENDIDIKAN</Sel>
+                    <View style={s.baris}>
+                      {orang.map((o, i) => (
+                        <View key={i}>
+                          <Sel w={ORANG} h={22} warna={MUDA.kuning} tebal>{o.nama}</Sel>
+                          <Sel w={ORANG} h={22}>{o.jabatan}</Sel>
+                          <View style={s.mBaris}>
+                            <Sel w={LEBAR.jumlah}>Jumlah</Sel>
+                            <Sel w={LEBAR.nilai} warna={MUDA.jingga}>Nilai</Sel>
+                          </View>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                </View>
+                {m.kelompok.map((g) => (
+                  <View key={g.nama} style={[s.tabel, { marginTop: 3, borderTopWidth: 0.8 }]} wrap={false}>
+                    <View style={s.baris}>
+                      <Sel w={LEBAR.grup} tebal kiri>{g.nama}</Sel>
+                      <View>
+                        {g.baris.map((b) => (
+                          <View key={b.label} style={s.mBaris}>
+                            <Sel w={LEBAR.label} warna={MUDA.kuning}>{b.label}</Sel>
+                            <Sel w={LEBAR.skor} warna={MUDA.jingga}>{b.skor}</Sel>
+                            {potong(b.isi).map((x, i) => (
+                              <View key={i} style={s.baris}>
+                                <Sel w={LEBAR.jumlah}>{x.jumlah || ""}</Sel>
+                                <Sel w={LEBAR.nilai}>{bulat(x.nilai)}</Sel>
+                              </View>
+                            ))}
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+                    <View style={s.mBaris}>
+                      <Sel w={KIRI} tebal>JUMLAH</Sel>
+                      {potong(g.jumlah).map((x, i) => (
+                        <View key={i} style={s.baris}>
+                          <Sel w={LEBAR.jumlah} warna={MUDA.abu} tebal>{x.jumlah}</Sel>
+                          <Sel w={LEBAR.nilai} warna={MUDA.jingga} tebal>{bulat(x.nilai)}</Sel>
+                        </View>
+                      ))}
+                    </View>
+                    <View style={s.mBaris}>
+                      <Sel w={KIRI} tebal>TOTAL NILAI ({g.persen}%)</Sel>
+                      {potong(g.total).map((n, i) => (
+                        <Sel key={i} w={ORANG} warna={MUDA.hijau} tebal>{bulat(n)}</Sel>
+                      ))}
+                    </View>
+                  </View>
+                ))}
+                <View style={[s.mBaris, s.tabel, { marginTop: 3, borderTopWidth: 0.8, height: 15 }]}>
+                  <Sel w={KIRI} warna={MUDA.biru} tebal>NILAI TENAGA KEPENDIDIKAN</Sel>
+                  {potong(m.akhir).map((n, i) => (
+                    <Sel key={i} w={ORANG} warna={MUDA.biru} tebal>{bulat(n)}</Sel>
+                  ))}
+                </View>
+              </View>
+            )}
+            {h === halaman - 1 && tanda}
+            <Text style={s.nomor} fixed render={({ pageNumber, totalPages }) => `Halaman ${pageNumber} dari ${totalPages}`} />
+          </Page>
+        );
+      })}
+    </Document>,
+  );
+}
 
 export function buatPdf(l: Laporan): Promise<Buffer> {
   const k = kop();
@@ -133,9 +240,8 @@ export function buatPdf(l: Laporan): Promise<Buffer> {
     </View>
   );
 
-  return renderToBuffer(
-    <Document title={l.judul} author={k.universitas}>
-      <Page size={l.kertas ?? "A4"} orientation="landscape" style={s.halaman}>
+  const kepalaHalaman = (
+    <>
         <View style={s.kop}>
           {gambarLogo ? <Image style={s.logo} src={{ data: gambarLogo, format: "png" }} /> : <View style={s.logo} />}
           <View style={s.tengah}>
@@ -150,6 +256,15 @@ export function buatPdf(l: Laporan): Promise<Buffer> {
         <Text style={s.keterangan}>
           Tanggal cetak: {l.tanggalCetak} | Filter: {l.filter}
         </Text>
+    </>
+  );
+
+  if (l.matriks) return pdfMatriks(l, l.matriks, kepalaHalaman, <Tanda />);
+
+  return renderToBuffer(
+    <Document title={l.judul} author={k.universitas}>
+      <Page size={l.kertas ?? "A4"} orientation="landscape" style={s.halaman}>
+        {kepalaHalaman}
 
         <Kepala />
         {potongan.slice(0, -1).map((p) => (

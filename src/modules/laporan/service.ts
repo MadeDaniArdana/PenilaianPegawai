@@ -4,7 +4,9 @@ import { db } from "@/lib/db";
 import { jabatanLengkap } from "@/lib/jabatan";
 import { tingkat } from "@/lib/scoring/engine";
 import { formatTanggal, hariIni } from "@/lib/tanggal";
-import { muatKonfigurasi } from "@/modules/penilaian/hitung";
+import { itemSampai, muatKonfigurasi } from "@/modules/penilaian/hitung";
+import { matriksKompetensi, type Matriks } from "@/modules/penilaian/matriks-kompetensi";
+import { rincianKompetensi } from "@/modules/penilaian/rincian";
 import { penandaLaporan, type Penanda } from "@/modules/ttd/service";
 import { wherePegawai } from "@/modules/pegawai/queries";
 import { angka, LABEL_KINERJA, LABEL_POTENSI, LABEL_PREDIKAT } from "@/modules/penilaian/label";
@@ -31,6 +33,8 @@ export type Laporan = {
   gabung?: number;
   /** Nomor baris rata-rata: label di kolom ke-2, nilai dan predikat di dua kolom terakhir. */
   ringkasan?: number[];
+  /** Bila diisi, dicetak sebagai matriks per pegawai (kolom dan baris di atas diabaikan). */
+  matriks?: Matriks;
   /** Tabel yang sangat lebar dicetak di A3. */
   kertas?: "A3";
   /** Kosong = laporan tanpa blok tanda tangan. */
@@ -206,14 +210,26 @@ async function laporanNilai(jenis: JenisNilai, params: Record<string, string>): 
     };
   }
 
+  // Susunan seperti lembar "NILAI KOMPETENSI"; urutan pegawai sama dengan halamannya.
+  const urut = peringkat(semua, "kompetensi");
+  const items = periode
+    ? await db.pegawai.findMany({ where: { id: { in: urut.map((r) => r.pegawaiId) } }, include: itemSampai(periode) })
+    : [];
+  const itemMilik = new Map(items.map((p) => [p.id, p]));
+  // Periode tertutup memakai skor dan bobot saat ditutup.
+  const snapshot = periode?.ditutup
+    ? await db.hasilPenilaian.findFirst({ where: { periodeId: periode.id }, select: { konfigurasiSnapshot: true } })
+    : null;
+  const cfg = (snapshot?.konfigurasiSnapshot as Awaited<ReturnType<typeof muatKonfigurasi>> | undefined) ?? (await muatKonfigurasi(db));
   return {
-      judul: "Nilai Kompetensi",
-      filter: keterangan,
-      kolom: kolom(...awal, ["Kompetensi", 11], ["Pelatihan", 10], ["Sertifikasi", 11], ["Prestasi", 9], ["Organisasi", 11], ["Pendidikan", 11]),
-      baris: peringkat(semua, "kompetensi").map((r, i) => [
-        ...dasar(r, i),
-        ...[r.nilaiKompetensi, r.nilaiPelatihan, r.nilaiSertifikasi, r.nilaiPrestasi, r.nilaiOrganisasi, r.nilaiPendidikan].map((n) => angka(n)),
-      ]),
+    judul: "Rekap Nilai Kompetensi Tenaga Kependidikan",
+    filter: keterangan,
+    kolom: [],
+    baris: [],
+    matriks: matriksKompetensi(
+      urut.map((r) => ({ nama: r.nama, jabatan: r.jabatan })),
+      urut.map((r) => rincianKompetensi(itemMilik.get(r.pegawaiId)!, cfg)),
+    ),
   };
 }
 

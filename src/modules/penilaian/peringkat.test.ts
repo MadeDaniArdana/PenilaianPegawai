@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { hitungPenilaian, type Konfigurasi } from "@/lib/scoring/engine";
 import { peringkat, teratasTerbawah } from "./peringkat";
 import type { BarisNilai } from "./queries";
+import { matriksKompetensi } from "./matriks-kompetensi";
 import { rincianKompetensi } from "./rincian";
 
 const b = (nama: string, total: number, nilaiKompetensi: number, adaKinerja = true) =>
@@ -44,4 +45,15 @@ it("rincian kompetensi menjumlah per level dan nilainya sama dengan mesin penila
   const r = rincianKompetensi(item, cfg);
   expect(r.kelompok.map((k) => k.poin)).toEqual([140, 90, 0, 50]);
   expect(r.kompetensi).toBe(hitungPenilaian(item, { progja: 0, kuesioner: 0 }, cfg).nKompetensi);
+
+  const m = matriksKompetensi([{ nama: "A", jabatan: "Staf" }], [r]);
+  expect(m.kelompok.map((k) => [k.nama, k.persen, k.jumlah[0].nilai, k.total[0]])).toEqual([
+    ["Pendidikan", 15, 80, 12],
+    ["Pelatihan", 10, 140, 14],
+    ["Sertifikasi Profesi", 15, 90, 13.5],
+    ["Prestasi", 10, 0, 0],
+    ["Organisasi / Kepanitiaan", 10, 50, 5],
+  ]);
+  // Baris terakhir = pendidikan x bobot + kompetensi x bobot, sama dengan mesin penilaian.
+  expect(m.akhir[0]).toBeCloseTo(12 + (r.kompetensi * 45) / 100, 6);
 });

@@ -13,8 +13,133 @@ const garis: Partial<ExcelJS.Borders> = {
 const isi = (argb: string): ExcelJS.Fill => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
 const ANGKA = /^[\d.,\-/]+$/;
 
+/** Blok tanda tangan: "Mengetahui" di kolom 1, "Dibuat Oleh" di kolom `kanan`. */
+function tandaTangan(wb: ExcelJS.Workbook, ws: ExcelJS.Worksheet, penanda: Laporan["penanda"], awal: number, kanan: number) {
+  penanda.forEach((p, i) => {
+    const kolom = i === 0 ? 1 : kanan;
+    const tulis = (geser: number, teks: string, tebal = false) => {
+      const sel = ws.getCell(awal + geser, kolom);
+      sel.value = teks;
+      sel.font = { bold: tebal };
+    };
+    tulis(0, p.salam);
+    tulis(1, `${p.jabatan},`);
+    tulis(6, p.nama ?? "(..............................)", true);
+    if (p.gambar) {
+      const id = wb.addImage({
+        buffer: p.gambar.isi as unknown as ExcelJS.Buffer,
+        extension: p.gambar.ext === "jpg" ? "jpeg" : "png",
+      });
+      ws.addImage(id, { tl: { col: kolom - 1 + 0.1, row: awal + 1.1 }, ext: { width: 120, height: 70 } });
+    }
+  });
+}
+
+/** Susunan seperti lembar "NILAI KOMPETENSI": variabel ke bawah, pegawai ke samping (Jumlah | Nilai). */
+async function excelMatriks(l: Laporan, m: NonNullable<Laporan["matriks"]>): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("Nilai Kompetensi", {
+    views: [{ state: "frozen", xSplit: 3, ySplit: 7 }],
+    pageSetup: {
+      paperSize: 8 as ExcelJS.PaperSize, // A3
+      orientation: "landscape",
+      fitToPage: true,
+      fitToWidth: 0,
+      fitToHeight: 1,
+      margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 },
+      printTitlesColumn: "A:C",
+    },
+  });
+  const akhirKolom = Math.max(5, 3 + m.orang.length * 2);
+  const k = kop();
+  // Judul digabung selebar halaman pertama saja agar tetap terlihat saat pegawainya banyak.
+  const lebarJudul = Math.min(akhirKolom, 23);
+  [l.judul.toUpperCase(), `${k.universitas} - ${k.unit}`, `${l.filter} (dicetak ${l.tanggalCetak})`].forEach((teks, i) => {
+    const sel = ws.getCell(i + 1, 1);
+    sel.value = teks;
+    sel.font = { bold: i < 2, size: i === 2 ? 11 : 13 };
+    sel.alignment = { horizontal: "center" };
+    ws.mergeCells(i + 1, 1, i + 1, lebarJudul);
+  });
+
+  const tulis = (
+    r: number,
+    c: number,
+    nilai: string | number | null,
+    gaya: { warna?: string; tebal?: boolean; kiri?: boolean; angka?: boolean } = {},
+  ) => {
+    const sel = ws.getCell(r, c);
+    sel.value = nilai;
+    sel.border = garis;
+    sel.font = { bold: gaya.tebal };
+    sel.alignment = { vertical: "middle", horizontal: gaya.kiri ? "left" : "center", wrapText: true };
+    if (gaya.warna) sel.fill = isi(gaya.warna);
+    if (gaya.angka) sel.numFmt = "0.##";
+  };
+  const gabung = (r1: number, c1: number, r2: number, c2: number, ...isiSel: Parameters<typeof tulis> extends [number, number, ...infer S] ? S : never) => {
+    for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) tulis(r, c, null, isiSel[1]);
+    ws.mergeCells(r1, c1, r2, c2);
+    tulis(r1, c1, ...isiSel);
+  };
+  const BIRU_MUDA = "FF9FC5E8";
+  const KUNING = "FFFFE599";
+  const JINGGA = "FFF9CB9C";
+  const HIJAU = "FFD9EAD3";
+  const ABU = "FFD9D9D9";
+
+  // Judul kolom: baris 4-7.
+  gabung(4, 1, 7, 2, "VARIABEL KOMPETENSI", { warna: BIRU_MUDA, tebal: true });
+  gabung(4, 3, 7, 3, "Bobot Nilai", { warna: BIRU_MUDA, tebal: true });
+  if (m.orang.length) gabung(4, 4, 4, akhirKolom, "NAMA TENAGA KEPENDIDIKAN", { warna: BIRU_MUDA, tebal: true });
+  m.orang.forEach((o, i) => {
+    const c = 4 + i * 2;
+    gabung(5, c, 5, c + 1, o.nama, { warna: KUNING, tebal: true });
+    gabung(6, c, 6, c + 1, o.jabatan);
+    tulis(7, c, "Jumlah");
+    tulis(7, c + 1, "Nilai", { warna: JINGGA });
+  });
+  ws.getRow(5).height = 32;
+  ws.getRow(6).height = 32;
+
+  let r = 8;
+  for (const g of m.kelompok) {
+    gabung(r, 1, r + g.baris.length - 1, 1, g.nama, { tebal: true, kiri: true });
+    for (const b of g.baris) {
+      tulis(r, 2, b.label, { warna: KUNING });
+      tulis(r, 3, b.skor, { warna: JINGGA });
+      b.isi.forEach((x, i) => {
+        tulis(r, 4 + i * 2, x.jumlah || null);
+        tulis(r, 5 + i * 2, x.nilai, { angka: true });
+      });
+      r++;
+    }
+    gabung(r, 1, r, 3, "JUMLAH", { tebal: true });
+    g.jumlah.forEach((x, i) => {
+      tulis(r, 4 + i * 2, x.jumlah, { warna: ABU, tebal: true });
+      tulis(r, 5 + i * 2, x.nilai, { warna: JINGGA, tebal: true, angka: true });
+    });
+    r++;
+    gabung(r, 1, r, 3, `TOTAL NILAI (${g.persen}%)`, { tebal: true });
+    g.total.forEach((n, i) => gabung(r, 4 + i * 2, r, 5 + i * 2, Math.round(n * 100) / 100, { warna: HIJAU, tebal: true, angka: true }));
+    r += 2; // satu baris kosong antar variabel
+  }
+  if (m.orang.length) {
+    gabung(r, 1, r, 3, "NILAI TENAGA KEPENDIDIKAN", { warna: BIRU_MUDA, tebal: true });
+    m.akhir.forEach((n, i) => gabung(r, 4 + i * 2, r, 5 + i * 2, Math.round(n * 100) / 100, { warna: BIRU_MUDA, tebal: true, angka: true }));
+  } else {
+    tulis(r, 1, "Tidak ada data untuk filter ini.", { kiri: true });
+  }
+
+  [18, 24, 8].forEach((lebar, i) => (ws.getColumn(i + 1).width = lebar));
+  for (let c = 4; c <= akhirKolom; c++) ws.getColumn(c).width = 10;
+
+  tandaTangan(wb, ws, l.penanda, r + 3, Math.max(4, Math.min(akhirKolom, 23) - 3));
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}
+
 /** Tiga baris teratas: universitas, judul, filter. Header mulai baris 4 (dua baris bila ada kelompok kolom). */
 export async function buatExcel(l: Laporan): Promise<Buffer> {
+  if (l.matriks) return excelMatriks(l, l.matriks);
   const wb = new ExcelJS.Workbook();
   const dua = l.kolom.some((c) => c.grup);
   const barisHeader = dua ? 5 : 4;
@@ -107,28 +232,10 @@ export async function buatExcel(l: Laporan): Promise<Buffer> {
     ws.addImage(id, { tl: { col: 0.1, row: 0.1 }, ext: { width: 54, height: 54 } });
   }
 
-  // Blok tanda tangan: "Mengetahui" di kiri, "Dibuat Oleh" di kanan.
   const awalTtd = barisHeader + l.baris.length + 3;
   let kananMulai = n;
   for (let lebar = 0; kananMulai > 1 && lebar < 28; kananMulai--) lebar += ws.getColumn(kananMulai).width ?? 10;
-  l.penanda.forEach((p, i) => {
-    const kolom = i === 0 ? 1 : Math.max(2, kananMulai + 1);
-    const tulis = (geser: number, teks: string, tebal = false) => {
-      const sel = ws.getCell(awalTtd + geser, kolom);
-      sel.value = teks;
-      sel.font = { bold: tebal };
-    };
-    tulis(0, p.salam);
-    tulis(1, `${p.jabatan},`);
-    tulis(6, p.nama ?? "(..............................)", true);
-    if (p.gambar) {
-      const id = wb.addImage({
-        buffer: p.gambar.isi as unknown as ExcelJS.Buffer,
-        extension: p.gambar.ext === "jpg" ? "jpeg" : "png",
-      });
-      ws.addImage(id, { tl: { col: kolom - 1 + 0.1, row: awalTtd + 1.1 }, ext: { width: 120, height: 70 } });
-    }
-  });
+  tandaTangan(wb, ws, l.penanda, awalTtd, Math.max(2, kananMulai + 1));
 
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
