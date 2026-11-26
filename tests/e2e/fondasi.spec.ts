@@ -88,6 +88,7 @@ test("login, kelola pegawai, impor, periode, dan isolasi pegawai", async ({ page
   await masuk(page, "E2E-A", sandiA);
   await gantiSandi(page, sandiA, sandiPegawai);
   await expect(page).toHaveURL(/saya/);
+  await page.locator("header summary").last().click(); // menu akun di kanan atas
   await page.getByRole("link", { name: "Profil Saya" }).click();
   await expect(page.getByText("E2E-A")).toBeVisible();
 

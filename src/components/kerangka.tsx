@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronDown, KeyRound, LogOut } from "lucide-react";
+import { CalendarDays, ChevronDown, KeyRound, LogOut, User } from "lucide-react";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,6 @@ const MENU: Record<Sesi["peran"], ItemMenu[]> = {
   ],
   PEGAWAI: [
     { href: "/saya", label: "Beranda" },
-    { href: "/profil", label: "Profil Saya" },
     // Satu halaman, jenisnya dipilih lewat ?tab= (tautan notifikasi memakai alamat yang sama).
     { href: "/rekam-jejak?tab=pendidikan", label: "Pendidikan", grup: "Rekam jejak" },
     { href: "/rekam-jejak?tab=pelatihan", label: "Pelatihan dan Sertifikasi" },
@@ -68,6 +67,14 @@ export async function Kerangka({ sesi, children }: { sesi: Sesi; children: React
               <ChevronDown aria-hidden className="size-4 text-muted-foreground max-sm:hidden" />
             </summary>
             <div className="kartu absolute right-0 z-20 grid w-52 gap-1 p-2 shadow-lg">
+              {sesi.peran === "PEGAWAI" && (
+                <Button asChild variant="ghost" size="lg" className="justify-start">
+                  {/* <a>, bukan <Link>: muat penuh supaya menu ini tertutup lagi. */}
+                  <a href="/profil">
+                    <User aria-hidden /> Profil Saya
+                  </a>
+                </Button>
+              )}
               <Button asChild variant="ghost" size="lg" className="justify-start">
                 <Link href="/ganti-sandi">
                   <KeyRound aria-hidden /> Ganti kata sandi
