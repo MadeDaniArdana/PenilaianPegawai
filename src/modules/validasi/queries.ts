@@ -26,6 +26,7 @@ function keBaris(def: DefJenis, item: ItemLengkap) {
   return {
     id: item.id,
     slug: def.slug,
+    pegawaiId: item.pegawaiId,
     pegawai: item.pegawai.nama,
     jabatan: jabatanLengkap(item.pegawai.jabatan, item.pegawai.unitKerja.nama),
     status: item.status,
@@ -54,7 +55,7 @@ export const PER_HALAMAN_REKAM = 25;
 
 /** Semua baris (tanpa paginasi) untuk ekspor. */
 export function rekamEkspor(def: DefJenis, f: FilterRekam) {
-  return ambilBaris(def, { where: whereRekam(def, f), orderBy: [{ pegawai: { nama: "asc" } }, { createdAt: "asc" }, { id: "asc" }] });
+  return ambilBaris(def, { where: whereRekam(def, f), orderBy: [{ pegawai: { nama: "asc" } }, { pegawaiId: "asc" }, { createdAt: "asc" }, { id: "asc" }] });
 }
 
 export type FilterRekam = {

@@ -148,7 +148,7 @@ export function TabelPegawai({ filter, rows, total, awalNomor, unit, sort, arah,
                   <TableHead
                     key={h.id}
                     aria-sort={sort === h.id ? (arah === "asc" ? "ascending" : "descending") : undefined}
-                    className={h.id === "nama" ? "sticky left-0 z-10 bg-muted" : h.id === "aksi" ? "sticky right-0 bg-muted max-md:static" : undefined}
+                    className={h.id === "nama" ? "sticky left-0 z-10" : h.id === "aksi" ? "sticky right-0 max-md:static" : undefined}
                   >
                     {h.id === "no" || h.id === "aksi" ? (
                       flexRender(h.column.columnDef.header, h.getContext())

@@ -51,7 +51,7 @@ export default async function RekamJejakPegawai({ searchParams }: { searchParams
       {/* Digulir di dalam kartu, dengan judul kolom dan nama tetap terlihat. */}
       <div role="region" aria-label="Tabel rekam jejak" tabIndex={0} className="kartu max-h-[70vh] overflow-auto">
         <table className="border-separate border-spacing-0 text-sm">
-          <thead className="sticky top-0 z-20 bg-primary text-primary-foreground">
+          <thead className="sticky top-0 z-20 bg-sidebar text-white">
             <tr>
               {grup.map(([a, z]) => (
                 <th
@@ -59,7 +59,7 @@ export default async function RekamJejakPegawai({ searchParams }: { searchParams
                   scope={kolom[a].grup ? "colgroup" : "col"}
                   colSpan={z - a + 1}
                   rowSpan={kolom[a].grup ? 1 : 2}
-                  className={`${th} ${a === 1 ? "left-0 bg-primary sm:sticky" : ""}`}
+                  className={`${th} ${a === 1 ? "left-0 bg-sidebar sm:sticky" : ""}`}
                 >
                   {kolom[a].grup ?? kolom[a].label}
                 </th>

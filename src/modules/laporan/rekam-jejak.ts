@@ -19,7 +19,7 @@ export const KOLOM_REKAM_JEJAK: { label: string; lebar: number; grup?: string }[
   { label: "Lembaga", lebar: 8, grup: "Sertifikasi Profesi" },
   { label: "Level", lebar: 8, grup: "Sertifikasi Profesi" },
   ...LEVEL.map(([, label]) => ({ label, lebar: 10, grup: "Prestasi" })),
-  { label: "Organisasi/Kepanitiaan", lebar: 15 },
+  { label: "Organisasi / Kepanitiaan", lebar: 15 },
 ];
 
 const daftar = (isi: string[]) => (isi.length ? isi.map((t, i) => `${i + 1}. ${t}`).join("\n") : "-");

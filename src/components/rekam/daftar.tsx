@@ -42,14 +42,14 @@ export function DaftarRekam({ slug, rows, admin, peserta, namaSendiri, bukaTamba
         <Table>
           <TableHeader>
             <TableRow>
-              {admin && <TableHead className="sticky left-0 z-10 bg-muted">Peserta</TableHead>}
+              {admin && <TableHead className="sticky left-0 z-10">Peserta</TableHead>}
               {admin && <TableHead>Jabatan</TableHead>}
               <TableHead>Status</TableHead>
               {def.isian.map((f) => (
                 <TableHead key={f.name}>{f.label}</TableHead>
               ))}
               <TableHead>Bukti</TableHead>
-              <TableHead className="sticky right-0 bg-muted max-md:static">Aksi</TableHead>
+              <TableHead className="sticky right-0 max-md:static">Aksi</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

@@ -33,7 +33,7 @@ export default async function Evaluasi({ searchParams }: { searchParams: Promise
           <TableHeader>
             <TableRow>
               {["Nama", "Jabatan", "Pendidikan", "Kompetensi", "Kinerja", "Total", "Predikat", "Kategori"].map((h, i) => (
-                <TableHead key={h} className={i === 0 ? "sticky left-0 z-10 bg-muted" : undefined}>
+                <TableHead key={h} className={i === 0 ? "sticky left-0 z-10" : undefined}>
                   {h}
                 </TableHead>
               ))}

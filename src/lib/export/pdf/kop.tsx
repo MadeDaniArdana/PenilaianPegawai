@@ -1,11 +1,14 @@
 /* eslint-disable jsx-a11y/alt-text -- <Image> milik react-pdf, bukan elemen HTML */
-import { Document, Image, Page, renderToBuffer, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { Document, Font, Image, Page, renderToBuffer, StyleSheet, Text, View } from "@react-pdf/renderer";
 import type { Laporan } from "@/modules/laporan/service";
 import { kop, logo } from "../kop";
 import { pecah, rentangSama } from "../susun";
 
 const BIRU = "#1e3a8a";
 const GARIS = "#475569";
+const SIDEBAR = "#14275e";
+// Kata tidak dipenggal ("Ser-tifikasi"); hanya teks sangat panjang tanpa spasi (mis. email) yang dipotong.
+Font.registerHyphenationCallback((kata) => (kata.length > 24 ? (kata.match(/.{1,12}/g) ?? [kata]) : [kata]));
 const ANGKA = /^[\d.,\-/]+$/;
 
 const s = StyleSheet.create({
@@ -20,7 +23,7 @@ const s = StyleSheet.create({
   tabel: { borderLeftWidth: 0.8, borderColor: GARIS },
   baris: { flexDirection: "row" },
   sel: { borderRightWidth: 0.8, borderBottomWidth: 0.8, borderColor: GARIS, padding: 3, justifyContent: "center" },
-  kepala: { backgroundColor: BIRU, color: "#ffffff", fontFamily: "Helvetica-Bold", textAlign: "center", borderColor: "#cbd5e1" },
+  kepala: { backgroundColor: SIDEBAR, color: "#ffffff", fontFamily: "Helvetica-Bold", textAlign: "center", borderColor: "#cbd5e1" },
   ringkasan: { backgroundColor: "#e0e7ff", fontFamily: "Helvetica-Bold" },
   ttd: { flexDirection: "row", justifyContent: "space-between", marginTop: 20, paddingHorizontal: 24 },
   penanda: { width: 200 },
@@ -45,14 +48,14 @@ export function buatPdf(l: Laporan): Promise<Buffer> {
       {rentangSama(l.kolom.map((c, i) => c.grup ?? `-${i}`)).map(([a, z]) =>
         l.kolom[a].grup ? (
           <View key={a} style={{ width: lebar(a, z + 1) }}>
-            <View style={[s.sel, s.kepala, { flexGrow: 1 }]}>
+            <View style={[s.sel, s.kepala, { height: 17 }]}>
               <Text>{l.kolom[a].grup}</Text>
             </View>
-            <View style={s.baris}>
+            <View style={[s.baris, { flexGrow: 1 }]}>
               {l.kolom.slice(a, z + 1).map((c) => (
-                <Text key={c.label} style={[s.sel, s.kepala, { width: `${(c.lebar / jumlah(a, z + 1)) * 100}%` }]}>
-                  {c.label}
-                </Text>
+                <View key={c.label} style={[s.sel, s.kepala, { width: `${(c.lebar / jumlah(a, z + 1)) * 100}%` }]}>
+                  <Text>{c.label}</Text>
+                </View>
               ))}
             </View>
           </View>
@@ -79,7 +82,7 @@ export function buatPdf(l: Laporan): Promise<Buffer> {
       );
     }
     return (
-      <View style={s.baris} wrap={false}>
+      <View style={[s.baris, { flexGrow: 1 }]} wrap={false}>
         {b.slice(wadah).map((teks, j) => (
           <Text
             key={j}
@@ -100,9 +103,9 @@ export function buatPdf(l: Laporan): Promise<Buffer> {
       const bagian = daftar.slice(a, z + 1);
       if (tingkat > 0 && ringkasan.has(bagian[0])) return <Baris key={bagian[0]} i={bagian[0]} wadah={tingkat} />;
       return (
-        <View key={bagian[0]} style={s.baris}>
+        <View key={bagian[0]} style={[s.baris, { flexGrow: 1 }]}>
           <View style={[s.sel, { width: lebar(tingkat, tingkat + 1, tingkat), alignItems: "center" }]}>
-            <Text>{l.baris[bagian[0]][tingkat]}</Text>
+            <Text style={{ textAlign: "center" }}>{l.baris[bagian[0]][tingkat]}</Text>
           </View>
           <View style={{ width: lebar(tingkat + 1, n, tingkat) }}>{blok(bagian, tingkat + 1)}</View>
         </View>
@@ -149,13 +152,11 @@ export function buatPdf(l: Laporan): Promise<Buffer> {
         </Text>
 
         <Kepala />
-        <View style={s.tabel}>
-          {potongan.slice(0, -1).map((p) => (
-            <View key={p[0]} wrap={false}>
-              {blok(p, 0)}
-            </View>
-          ))}
-        </View>
+        {potongan.slice(0, -1).map((p) => (
+          <View key={p[0]} style={s.tabel} wrap={false}>
+            {blok(p, 0)}
+          </View>
+        ))}
         {/* Potongan terakhir ikut tanda tangan, agar tanda tangan tidak sendirian di halaman baru. */}
         <View wrap={false}>
           <View style={s.tabel}>

@@ -25,7 +25,7 @@ function Tabel({
     <section className="kartu flex flex-col overflow-hidden">
       <h2 className="border-b px-4 py-3 font-semibold">{judul}</h2>
       <table className="w-full text-sm">
-        <thead className="bg-muted text-xs text-muted-foreground uppercase">
+        <thead className="bg-sidebar text-xs text-white uppercase">
           <tr>
             <th className="px-4 py-2 text-left">Level</th>
             <th className="px-2 py-2 text-right">Skor</th>

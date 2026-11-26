@@ -3,7 +3,7 @@ import type { Laporan } from "@/modules/laporan/service";
 import { kop, logo } from "./kop";
 import { rentangSama } from "./susun";
 
-const BIRU = "FF1E3A8A";
+const SIDEBAR = "FF14275E";
 const garis: Partial<ExcelJS.Borders> = {
   top: { style: "thin" },
   left: { style: "thin" },
@@ -56,7 +56,7 @@ export async function buatExcel(l: Laporan): Promise<Buffer> {
     for (let c = 1; c <= n; c++) {
       const sel = ws.getCell(r, c);
       sel.font = { bold: true, color: { argb: "FFFFFFFF" } };
-      sel.fill = isi(BIRU);
+      sel.fill = isi(SIDEBAR);
       sel.border = garis;
       sel.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
     }

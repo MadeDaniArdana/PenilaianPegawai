@@ -67,6 +67,16 @@ const sebut = (isi: [string, string | undefined | null][]) =>
 
 const namaUnit = async (id?: string) => (id ? (await db.unitKerja.findUnique({ where: { id } }))?.nama : undefined);
 
+/**
+ * Baris dengan `kunci` sama dikumpulkan (urutan kemunculan dipertahankan). Kolom bersama diulang di tiap
+ * baris, lalu digabung oleh PDF/Excel lewat `gabung`; nomornya per kelompok, bukan per baris.
+ */
+function gabungkan<T>(rows: T[], kunci: (r: T) => string, bersama: (r: T) => string[], sisa: (r: T, urut: number, banyak: number) => string[]) {
+  return [...Map.groupBy(rows, kunci).values()].flatMap((anggota, i) =>
+    anggota.map((r, j) => [String(i + 1), ...bersama(anggota[0]), ...sisa(r, j, anggota.length)]),
+  );
+}
+
 async function laporanPegawai(params: Record<string, string>): Promise<Isi> {
   const f = filterSchema.parse(params);
   const rows = await db.pegawai.findMany({
@@ -91,7 +101,7 @@ async function laporanPegawai(params: Record<string, string>): Promise<Isi> {
   };
 }
 
-/** Hanya status DITERIMA, satu baris per orang per pelatihan. */
+/** Hanya status DITERIMA. Satu baris per orang; pelatihan yang sama digabung selnya. */
 async function laporanPelatihan(params: Record<string, string>, pegawaiId?: string): Promise<Isi> {
   const f = filterPelatihan.parse(params);
   const periode = f.periode ? await db.periode.findUnique({ where: { id: f.periode } }) : null;
@@ -113,15 +123,18 @@ async function laporanPelatihan(params: Record<string, string>, pegawaiId?: stri
       ["Jenis unit", f.jenisUnit && LABEL_JENIS[f.jenisUnit]],
       ["Unit kerja", await namaUnit(f.unit)],
     ]),
-    kolom: kolom(["No", 4], ["Nama atau Skema", 28], ["Peserta", 22], ["Jenis", 14], ["Lembaga", 22], ["Level", 10], ["Kategori", 17], ["Tanggal", 11]),
-    baris: rows.map((r, i) => [
-      String(i + 1), r.nama, r.pegawai.nama, r.jenis, r.lembaga, LABEL_LEVEL[r.level],
-      KATEGORI[r.kategori], formatTanggal(r.tanggalMulai),
-    ]),
+    kolom: kolom(["No", 4], ["Nama atau Skema", 28], ["Jenis", 14], ["Lembaga", 22], ["Level", 10], ["Kategori", 17], ["Tanggal", 11], ["Peserta", 26]),
+    baris: gabungkan(
+      rows,
+      (r) => JSON.stringify([r.nama, r.jenis, r.lembaga, r.level, r.kategori, r.tanggalMulai]),
+      (r) => [r.nama, r.jenis, r.lembaga, LABEL_LEVEL[r.level], KATEGORI[r.kategori], formatTanggal(r.tanggalMulai)],
+      (r, urut, banyak) => [banyak > 1 ? `${urut + 1}. ${r.pegawai.nama}` : r.pegawai.nama],
+    ),
+    gabung: 7,
   };
 }
 
-/** Pendidikan, prestasi, organisasi: seperti pelatihan, hanya Diterima dan mengikuti filter halaman. */
+/** Pendidikan, prestasi, organisasi: hanya Diterima, mengikuti filter halaman; data satu orang digabung. */
 async function laporanRekam(slug: "pendidikan" | "prestasi" | "organisasi", params: Record<string, string>): Promise<Isi> {
   const def = defJenis(slug);
   const f = filterPelatihan.parse(params);
@@ -136,7 +149,13 @@ async function laporanRekam(slug: "pendidikan" | "prestasi" | "organisasi", para
       ["Unit kerja", await namaUnit(f.unit)],
     ]),
     kolom: kolom(["No", 4], ["Nama", 24], ["Jabatan", 22], ...def.isian.map((i): [string, number] => [i.label, 18])),
-    baris: rows.map((r, i) => [String(i + 1), r.pegawai, r.jabatan, ...def.isian.map((x) => label(x.name, r.nilai[x.name]))]),
+    baris: gabungkan(
+      rows,
+      (r) => r.pegawaiId,
+      (r) => [r.pegawai, r.jabatan],
+      (r) => def.isian.map((x) => label(x.name, r.nilai[x.name])),
+    ),
+    gabung: 3,
   };
 }
 

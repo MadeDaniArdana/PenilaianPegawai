@@ -69,7 +69,7 @@ export function TabelKinerja({ periodeId, terkunci, rows }: { periodeId: string;
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="sticky left-0 z-10 bg-muted">Nama</TableHead>
+            <TableHead className="sticky left-0 z-10">Nama</TableHead>
             <TableHead>Jabatan</TableHead>
             <TableHead>Ketercapaian Progja</TableHead>
             <TableHead>Kuesioner</TableHead>

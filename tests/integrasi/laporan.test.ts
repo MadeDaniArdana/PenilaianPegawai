@@ -104,8 +104,12 @@ describe("ekspor", () => {
     const semua = await susunLaporan("pelatihan", {});
     expect(semua.baris).toHaveLength(502);
     expect(semua.baris.some((b) => b[1] === "Belum divalidasi")).toBe(false);
+    // 500 peserta pelatihan yang sama = satu kelompok: nomor dan data pelatihannya sama, pesertanya berderet.
+    const sama = semua.baris.filter((b) => b[1] === "=HYPERLINK(1)");
+    expect(new Set(sama.map((b) => b.slice(0, semua.gabung).join())).size).toBe(1);
+    expect(sama[1][7]).toBe("2. Pegawai 0001");
     const f = await susunLaporan("pelatihan", { kategori: "SERTIFIKASI_KOMPETENSI", jenisUnit: "FAKULTAS" });
-    expect(f.baris.map((b) => [b[1], b[2]])).toEqual([["Sertifikasi A", "Pegawai 0000"]]);
+    expect(f.baris.map((b) => [b[1], b[7]])).toEqual([["Sertifikasi A", "Pegawai 0000"]]);
     expect(f.filter).toBe("Kategori: Sertifikasi Kompetensi; Jenis unit: Fakultas");
   });
 
@@ -175,7 +179,7 @@ describe("ekspor", () => {
     const ws = await lembar(await minta("pelatihan", `format=xlsx&pegawaiId=${id[999]}&q=Sertifikasi`));
     expect(ws.getCell("B6").value).toBeFalsy(); // satu baris data saja
     expect(ws.getImages()).toHaveLength(0); // unduhan pegawai tanpa gambar tanda tangan
-    expect(ws.getCell("C5").text).toBe("Pegawai 0000");
+    expect(ws.getCell("H5").text).toBe("Pegawai 0000");
     await expect(minta("pegawai", "format=xlsx")).rejects.toThrow("NOT_FOUND");
     await expect(minta("rahasia", "format=xlsx")).rejects.toThrow("NOT_FOUND");
   });
