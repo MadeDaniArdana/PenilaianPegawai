@@ -27,7 +27,7 @@ export async function tutupPeriode(periodeId: string, aktorId: string) {
 
       const snapshot = JSON.parse(JSON.stringify(konfigurasi));
       await tx.hasilPenilaian.createMany({
-        data: rows.map(({ nama: _nama, unitKerjaId: _unit, kinerja: _kinerja, ...r }) => ({
+        data: rows.map(({ nama: _nama, kinerja: _kinerja, ...r }) => ({
           ...r,
           periodeId,
           konfigurasiSnapshot: snapshot,

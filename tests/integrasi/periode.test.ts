@@ -55,10 +55,16 @@ it("yang mulai kerja setelah periode tidak diwajibkan; periode tertutup tetap se
   // Data berubah setelah ditutup: resign, pegawai lama baru ditambahkan, rekam jejak dihapus.
   await db.pegawai.update({ where: { id: lama }, data: { status: "RESIGN", jabatan: "Mantan" } });
   await orang("Susulan", "2019-01-01");
+  const pindah = (await db.unitKerja.create({ data: { nama: "FEB", jenis: "FAKULTAS" } })).id;
+  await db.pegawai.update({ where: { id: lama }, data: { unitKerjaId: pindah } });
   await db.organisasi.delete({ where: { id: ketua.id } });
 
   expect((await daftarKinerja(tutup)).map((r) => [r.nama, r.jabatan, r.kuesioner])).toEqual([["Lama", "Staf FTIK", "80"]]);
   expect((await nilaiPeriode(tutup)).map((r) => r.nama)).toEqual(["Lama"]);
+  // Filter unit mengikuti unit saat ditutup, bukan unit sekarang.
+  const baris = async (u: string) => (await susunLaporan("penilaian", { periode: p.id, unit: u })).baris.map((b) => b[1]);
+  expect(await baris(unit)).toEqual(["", "Lama"]);
+  expect(await baris(pindah)).toEqual([]);
   const rinci = await itemPeriode(tutup, [lama]);
   expect(rinci.salinanLengkap).toBe(true);
   expect(rinci.items.get(lama)!.organisasi).toEqual([{ peran: "KETUA" }]);

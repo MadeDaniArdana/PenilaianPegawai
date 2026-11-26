@@ -431,6 +431,7 @@ model HasilPenilaian {
   periode            Periode         @relation(fields: [periodeId], references: [id])
   jabatan            String // salinan saat periode ditutup
   unitKerja          String // salinan saat periode ditutup
+  unitKerjaId        String? // unit saat ditutup, untuk filter; tanpa FK karena unit lama boleh dihapus
   nilaiPendidikan    Decimal         @db.Decimal(9, 2)
   nilaiPelatihan     Decimal         @db.Decimal(9, 2)
   nilaiSertifikasi   Decimal         @db.Decimal(9, 2)

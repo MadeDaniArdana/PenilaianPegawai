@@ -69,7 +69,7 @@ export async function nilaiPeriode(
     nama: h.pegawai.nama,
     jabatan: jabatanLengkap(h.jabatan, h.unitKerja),
     unitKerja: h.unitKerja,
-    unitKerjaId: h.pegawai.unitKerjaId,
+    unitKerjaId: h.unitKerjaId ?? h.pegawai.unitKerjaId,
     adaKinerja: true,
     predikat: h.predikat,
     tingkatPotensi: h.tingkatPotensi,

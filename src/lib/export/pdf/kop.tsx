@@ -284,30 +284,48 @@ export function buatPdf(l: Laporan): Promise<Buffer> {
 
   if (l.matriks) return pdfMatriks(l, l.matriks, kepalaHalaman, <Tanda />);
 
+  // Waktu susun react-pdf naik kuadratik untuk satu aliran panjang. Tabel besar dipecah menjadi beberapa
+  // aliran; harganya: halaman terakhir tiap aliran bisa tidak penuh. Data seukuran kampus tidak dipecah.
+  // ponytail: dipecah menurut jumlah baris, bukan tinggi halaman.
+  const aliran: (typeof potongan)[] = [[]];
+  const besar = l.baris.length > 300;
+  let isiAliran = 0;
+  for (const p of potongan) {
+    if (besar && isiAliran >= 150) {
+      aliran.push([]);
+      isiAliran = 0;
+    }
+    aliran[aliran.length - 1].push(p);
+    isiAliran += p.baris.length;
+  }
+
   return renderToBuffer(
     <Document title={l.judul} author={k.universitas}>
-      <Page size={l.kertas ?? "A4"} orientation="landscape" style={s.halaman}>
-        {kepalaHalaman}
+      {aliran.map((isi, a) => {
+        const terakhir = a === aliran.length - 1;
+        return (
+          <Page key={a} size={l.kertas ?? "A4"} orientation="landscape" style={s.halaman}>
+            {a === 0 && kepalaHalaman}
 
-        <Kepala />
-        {potongan.slice(0, -1).map((p) => (
-          <View key={p.baris[0]} style={s.tabel} wrap={false}>
-            {isiPotongan(p)}
-          </View>
-        ))}
-        {/* Potongan terakhir ikut tanda tangan, agar tanda tangan tidak sendirian di halaman baru. */}
-        <View wrap={false}>
-          <View style={s.tabel}>
-            {potongan.length ? (
-              isiPotongan(potongan[potongan.length - 1])
-            ) : (
-              <Text style={s.sel}>Tidak ada data untuk filter ini.</Text>
+            <Kepala />
+            {(terakhir ? isi.slice(0, -1) : isi).map((p) => (
+              <View key={p.baris[0]} style={s.tabel} wrap={false}>
+                {isiPotongan(p)}
+              </View>
+            ))}
+            {/* Potongan terakhir ikut tanda tangan, agar tanda tangan tidak sendirian di halaman baru. */}
+            {terakhir && (
+              <View wrap={false}>
+                <View style={s.tabel}>
+                  {isi.length ? isiPotongan(isi[isi.length - 1]) : <Text style={s.sel}>Tidak ada data untuk filter ini.</Text>}
+                </View>
+                <Tanda />
+              </View>
             )}
-          </View>
-          <Tanda />
-        </View>
-        <Text style={s.nomor} fixed render={({ pageNumber, totalPages }) => `Halaman ${pageNumber} dari ${totalPages}`} />
-      </Page>
+            <Text style={s.nomor} fixed render={({ pageNumber, totalPages }) => `Halaman ${pageNumber} dari ${totalPages}`} />
+          </Page>
+        );
+      })}
     </Document>,
   );
 }
