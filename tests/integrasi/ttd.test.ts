@@ -12,6 +12,7 @@ import { buatPdf } from "@/lib/export/pdf/kop";
 import { db } from "@/lib/db";
 import { susunLaporan } from "@/modules/laporan/service";
 import { penandaLaporan, simpanTtd, ubahJudul } from "@/modules/ttd/service";
+import { hapusUnit } from "@/modules/unit-kerja/service";
 
 // PNG 1x1 yang sah.
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
@@ -67,15 +68,25 @@ it("judul jabatan diubah: nama mengikuti judul baru, tercatat di audit", async (
 
 it("rekap: tahun dan semester digabung, tiap semester ada rata-rata, lalu tanda tangan", async () => {
   const laporan = await susunLaporan("rekap", {});
-  expect(laporan.ringkasan).toEqual([2, 5]);
+  expect(laporan.bagian).toEqual([0]); // satu unit: tanpa rata-rata seluruh unit
+  expect(laporan.ringkasan).toEqual([3, 6]);
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load((await buatExcel(laporan)).buffer as ArrayBuffer);
   const ws = wb.worksheets[0];
   const gabungan = ws.model.merges as string[];
-  expect(gabungan).toContain("A6:A11"); // satu tahun akademik untuk dua semester beserta rata-ratanya
-  expect(gabungan).toContain("B6:B7");
-  expect(gabungan).toContain("B8:J8"); // label rata-rata
+  expect(gabungan).toContain("A7:A12"); // satu tahun akademik untuk dua semester beserta rata-ratanya
+  expect(gabungan).toContain("B7:B8");
+  expect(gabungan).toContain("B9:J9"); // label rata-rata
   expect(ws.getCell("E4").value).toBe("Kualifikasi Pendidikan");
-  expect(ws.getCell("A14").value).toBe("Mengetahui,");
+  expect(ws.getCell("A15").value).toBe("Mengetahui,");
   expect((await buatPdf(laporan)).subarray(0, 4).toString()).toBe("%PDF");
+});
+
+it("unit kerja bisa dihapus hanya bila tidak dipakai pegawai", async () => {
+  const dipakai = await db.unitKerja.findUniqueOrThrow({ where: { nama: "Kepegawaian" } });
+  await expect(hapusUnit(dipakai.id, admin)).rejects.toThrow("masih dipakai 2 pegawai");
+  const kosong = await db.unitKerja.create({ data: { nama: "Kosong", jenis: "LEMBAGA" } });
+  await hapusUnit(kosong.id, admin);
+  expect(await db.unitKerja.count({ where: { id: kosong.id } })).toBe(0);
+  expect(await db.auditLog.count({ where: { aksi: "UNIT_HAPUS" } })).toBe(1);
 });

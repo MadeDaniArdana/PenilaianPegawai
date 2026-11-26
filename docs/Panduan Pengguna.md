@@ -50,6 +50,10 @@
 
 **Ekspor Nilai Kompetensi** disusun seperti lembar "NILAI KOMPETENSI": variabel dan level ke bawah, pegawai ke samping (Jumlah dan Nilai), dengan JUMLAH, TOTAL NILAI per variabel, dan NILAI TENAGA KEPENDIDIKAN di baris terakhir. PDF memakai A3, sepuluh pegawai per halaman.
 
+**Per unit kerja.** Semua ekspor dikelompokkan per unit kerja dan nomornya mulai dari 1 di tiap unit. Rekap Nilai memberi rata-rata tiap unit, lalu rata-rata seluruh unit di bagian akhir.
+
+**Hapus unit kerja.** Di **Konfigurasi > Unit Kerja**. Hanya unit yang tidak dipakai pegawai (termasuk riwayat penempatan) yang bisa dihapus.
+
 **Tanda tangan laporan.** Hanya ada di ekspor Rekam Jejak Pegawai, Kinerja, Evaluasi, Nilai Kompetensi, dan Rekap Nilai. Di **Konfigurasi > Tanda Tangan**, jabatan "Mengetahui" dan "Dibuat Oleh" bisa diubah; namanya otomatis diambil dari pegawai aktif yang jabatan dan unit kerjanya sesuai (kata pertama harus sama; "Kepala" = "Ka.", "Tata Usaha" = "BAAK"). Bila tidak ada atau lebih dari satu yang cocok, nama dikosongkan. Gambar tanda tangan diunggah di halaman yang sama (dengan persetujuan pemiliknya); tanpa gambar, ruangnya kosong untuk ditandatangani basah.
 
 Semua menu Rekam jejak dan Penilaian juga punya tombol **Ekspor PDF** dan **Ekspor Excel** yang mengikuti filter di halaman itu. Ekspor rekam jejak hanya memuat data Diterima.

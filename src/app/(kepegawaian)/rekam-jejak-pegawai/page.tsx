@@ -14,7 +14,8 @@ export default async function RekamJejakPegawai({ searchParams }: { searchParams
   const f = z
     .object({ q: z.string().trim().max(100).catch(""), unit: z.uuid().optional().catch(undefined) })
     .parse(await searchParams);
-  const [baris, unit] = await Promise.all([barisRekamJejak(f), daftarUnit()]);
+  const [rows, unit] = await Promise.all([barisRekamJejak(f), daftarUnit()]);
+  const baris = rows.map((r, i) => [String(i + 1), ...r.isi]);
   const query = new URLSearchParams(Object.entries(f).flatMap(([k, v]) => (v ? [[k, v]] : []))).toString();
   const grup = rentangSama(kolom.map((c, i) => c.grup ?? `-${i}`));
   const th = "border border-white/30 px-3 py-2 text-center font-semibold";

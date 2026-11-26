@@ -33,6 +33,7 @@ export async function rekapNilai(filter: { periodeId?: string; unitId?: string }
         semester: LABEL_SEMESTER[p.semester],
         nama: r.nama,
         jabatan: r.jabatan,
+        unitKerja: r.unitKerja,
         pendidikan: r.nilaiPendidikan,
         pendidikanBobot: dua((r.nilaiPendidikan * bobot.pendidikan) / 100),
         kompetensi: r.nilaiKompetensi,

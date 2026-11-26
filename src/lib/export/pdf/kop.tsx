@@ -31,6 +31,7 @@ const s = StyleSheet.create({
   gambar: { height: 46, width: 120, objectFit: "contain", objectPositionX: 0 },
   nama: { fontFamily: "Helvetica-Bold", marginTop: 2 },
   nomor: { position: "absolute", bottom: 18, right: 28 },
+  bagian: { backgroundColor: "#c7d2fe", fontFamily: "Helvetica-Bold" },
   // Matriks kompetensi
   m: { borderRightWidth: 0.6, borderBottomWidth: 0.6, borderColor: GARIS, justifyContent: "center", alignItems: "center", paddingHorizontal: 2 },
   mBaris: { flexDirection: "row", height: 11.5 },
@@ -75,10 +76,17 @@ function pdfMatriks(l: Laporan, m: NonNullable<Laporan["matriks"]>, kepala: Reac
                   <View>
                     <Sel w={orang.length * ORANG} h={13} warna={SIDEBAR} tebal>NAMA TENAGA KEPENDIDIKAN</Sel>
                     <View style={s.baris}>
+                      {rentangSama(orang.map((o) => o.unit)).map(([a, z]) => (
+                        <Sel key={a} w={(z - a + 1) * ORANG} h={20} warna={WARNA.sedang} tebal>
+                          Unit Kerja: {orang[a].unit}
+                        </Sel>
+                      ))}
+                    </View>
+                    <View style={s.baris}>
                       {orang.map((o, i) => (
                         <View key={i}>
                           <Sel w={ORANG} h={22} warna={WARNA.muda} tebal>{o.nama}</Sel>
-                          <Sel w={ORANG} h={22}>{o.jabatan}</Sel>
+                          <Sel w={ORANG} h={31}>{o.jabatan}</Sel>
                           <View style={s.mBaris}>
                             <Sel w={LEBAR.jumlah}>Jumlah</Sel>
                             <Sel w={LEBAR.nilai} warna={WARNA.pucat}>Nilai</Sel>
@@ -221,11 +229,25 @@ export function buatPdf(l: Laporan): Promise<Buffer> {
     });
   };
 
-  const potongan = pecah(
-    l.baris.map((_, i) => i),
-    (i, tingkat) => l.baris[i][tingkat],
-    gabung,
-    18,
+  // Pecahan per unit kerja; judul unit menempel pada pecahan pertamanya.
+  const bagian = new Set(l.bagian);
+  const segmen: { judul?: string; baris: number[] }[] = [];
+  l.baris.forEach((b, i) => {
+    if (bagian.has(i)) segmen.push({ judul: b[0], baris: [] });
+    else if (segmen.length) segmen[segmen.length - 1].baris.push(i);
+    else segmen.push({ baris: [i] });
+  });
+  const potongan = segmen.flatMap((g) =>
+    pecah(g.baris, (i, tingkat) => l.baris[i][tingkat], gabung, 18).map((baris, j) => ({
+      judul: j === 0 ? g.judul : undefined,
+      baris,
+    })),
+  );
+  const isiPotongan = (p: (typeof potongan)[number]) => (
+    <>
+      {!!p.judul && <Text style={[s.sel, s.bagian]}>{p.judul}</Text>}
+      {blok(p.baris, 0)}
+    </>
   );
 
   const Tanda = () => (
@@ -269,15 +291,15 @@ export function buatPdf(l: Laporan): Promise<Buffer> {
 
         <Kepala />
         {potongan.slice(0, -1).map((p) => (
-          <View key={p[0]} style={s.tabel} wrap={false}>
-            {blok(p, 0)}
+          <View key={p.baris[0]} style={s.tabel} wrap={false}>
+            {isiPotongan(p)}
           </View>
         ))}
         {/* Potongan terakhir ikut tanda tangan, agar tanda tangan tidak sendirian di halaman baru. */}
         <View wrap={false}>
           <View style={s.tabel}>
             {potongan.length ? (
-              blok(potongan[potongan.length - 1], 0)
+              isiPotongan(potongan[potongan.length - 1])
             ) : (
               <Text style={s.sel}>Tidak ada data untuk filter ini.</Text>
             )}

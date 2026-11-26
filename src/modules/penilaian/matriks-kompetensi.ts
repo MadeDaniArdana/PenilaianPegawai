@@ -4,7 +4,7 @@ import type { rincianKompetensi } from "./rincian";
 type Sel = { jumlah: number; nilai: number };
 
 export type Matriks = {
-  orang: { nama: string; jabatan: string }[];
+  orang: { nama: string; jabatan: string; unit: string }[];
   kelompok: {
     nama: string;
     persen: number;

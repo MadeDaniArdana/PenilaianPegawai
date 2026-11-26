@@ -93,23 +93,25 @@ describe("ekspor", () => {
     expect(ws.getCell("A2").text).toContain("Data Pegawai");
     expect(ws.getCell("A3").text).toBe("Filter: Jenis unit: UPT/Pusat");
     expect(ws.getCell("B4").text).toBe("NIK");
-    // 500 pegawai di baris 5-504; data pegawai tidak bertanda tangan.
-    expect(ws.getCell("B504").value).toBeTruthy();
-    expect(ws.rowCount).toBe(504);
+    // Judul unit di baris 5, 500 pegawai di baris 6-505; data pegawai tidak bertanda tangan.
+    expect(ws.getCell("A5").value).toBe("Unit Kerja: PusTik");
+    expect(ws.getCell("B505").value).toBeTruthy();
+    expect(ws.rowCount).toBe(505);
     expect(ws.views[0]).toMatchObject({ state: "frozen", ySplit: 4 });
     expect(ws.autoFilter).toBeTruthy();
   });
 
   it("pelatihan: hanya Diterima, filter kategori dan jenis unit, satu baris per orang", async () => {
     const semua = await susunLaporan("pelatihan", {});
-    expect(semua.baris).toHaveLength(502);
+    expect(semua.baris).toHaveLength(504); // 502 data + 2 judul unit
+    expect(semua.bagian!.map((i) => semua.baris[i][0])).toEqual(["Unit Kerja: FTIK", "Unit Kerja: PusTik"]);
     expect(semua.baris.some((b) => b[1] === "Belum divalidasi")).toBe(false);
     // 500 peserta pelatihan yang sama = satu kelompok: nomor dan data pelatihannya sama, pesertanya berderet.
     const sama = semua.baris.filter((b) => b[1] === "=HYPERLINK(1)");
     expect(new Set(sama.map((b) => b.slice(0, semua.gabung).join())).size).toBe(1);
     expect(sama[1][7]).toBe("2. Pegawai 0001");
     const f = await susunLaporan("pelatihan", { kategori: "SERTIFIKASI_KOMPETENSI", jenisUnit: "FAKULTAS" });
-    expect(f.baris.map((b) => [b[1], b[7]])).toEqual([["Sertifikasi A", "Pegawai 0000"]]);
+    expect(f.baris.map((b) => [b[1], b[7]])).toEqual([["", ""], ["Sertifikasi A", "Pegawai 0000"]]);
     expect(f.filter).toBe("Kategori: Sertifikasi Kompetensi; Jenis unit: Fakultas");
   });
 
@@ -139,20 +141,20 @@ describe("ekspor", () => {
 
   it("rekam jejak pegawai: satu baris per pegawai, daftar bernomor, hanya Diterima", async () => {
     const { baris, kolom } = await susunLaporan("rekam-jejak", { q: "Pegawai 0000" });
-    expect(baris).toHaveLength(1);
-    expect(baris[0]).toHaveLength(kolom.length);
-    const isi = (grup: string, label: string) => baris[0][kolom.findIndex((c) => c.grup === grup && c.label === label)];
+    expect(baris).toHaveLength(2); // judul unit + satu pegawai
+    expect(baris[1]).toHaveLength(kolom.length);
+    const isi = (grup: string, label: string) => baris[1][kolom.findIndex((c) => c.grup === grup && c.label === label)];
     expect(isi("Pelatihan", "Nasional")).toBe("1. =HYPERLINK(1) (2026)");
     expect(isi("Sertifikasi Profesi", "Skema")).toBe("1. Sertifikasi A (2026)");
     expect(isi("Pelatihan", "Lokal")).toBe("-");
-    expect(baris[0].join()).not.toContain("Belum divalidasi");
+    expect(baris[1].join()).not.toContain("Belum divalidasi");
   });
 
   it("teks yang mirip rumus tetap teks di Excel", async () => {
     await masuk(admin);
     const ws = await lembar(await minta("pelatihan", "format=xlsx&q=HYPERLINK"));
-    expect(ws.getCell("B5").value).toBe("=HYPERLINK(1)");
-    expect(ws.getCell("B5").formula).toBeUndefined();
+    expect(ws.getCell("B6").value).toBe("=HYPERLINK(1)");
+    expect(ws.getCell("B6").formula).toBeUndefined();
   });
 
   it("PDF dan Excel 500 baris selesai di bawah 10 detik", async () => {

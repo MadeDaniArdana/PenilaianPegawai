@@ -24,4 +24,21 @@ export async function simpanUnit(id: string | null, d: z.output<typeof unitKerja
   });
 }
 
+/** Hanya unit yang tidak pernah dipakai pegawai; riwayat penempatan tidak boleh hilang. */
+export async function hapusUnit(id: string, aktorId: string) {
+  await db.$transaction(async (tx) => {
+    const unit = await tx.unitKerja.findUnique({ where: { id }, include: { _count: { select: { pegawai: true, riwayat: true } } } });
+    if (!unit) throw new GalatBisnis("Unit kerja tidak ditemukan.");
+    const { _count, ...sebelum } = unit;
+    if (_count.pegawai) {
+      throw new GalatBisnis(
+        `Unit ${unit.nama} masih dipakai ${_count.pegawai} pegawai (termasuk yang nonaktif atau sudah dihapus). Pindahkan dulu pegawainya.`,
+      );
+    }
+    if (_count.riwayat) throw new GalatBisnis(`Unit ${unit.nama} tercatat di riwayat penempatan pegawai, jadi tidak bisa dihapus.`);
+    await tx.unitKerja.delete({ where: { id } });
+    await catatAudit(tx, { aktorId, aksi: "UNIT_HAPUS", entitas: "unit_kerja", entitasId: id, sebelum });
+  });
+}
+
 export const daftarUnit = () => db.unitKerja.findMany({ orderBy: { nama: "asc" } });

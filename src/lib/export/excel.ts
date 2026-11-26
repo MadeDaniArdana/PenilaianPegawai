@@ -39,7 +39,7 @@ function tandaTangan(wb: ExcelJS.Workbook, ws: ExcelJS.Worksheet, penanda: Lapor
 async function excelMatriks(l: Laporan, m: NonNullable<Laporan["matriks"]>): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Nilai Kompetensi", {
-    views: [{ state: "frozen", xSplit: 3, ySplit: 7 }],
+    views: [{ state: "frozen", xSplit: 3, ySplit: 8 }],
     pageSetup: {
       paperSize: 8 as ExcelJS.PaperSize, // A3
       orientation: "landscape",
@@ -86,21 +86,25 @@ async function excelMatriks(l: Laporan, m: NonNullable<Laporan["matriks"]>): Pro
   const PUCAT = "FFEEF2F9";
   const SEDANG = "FFC7D2FE";
 
-  // Judul kolom: baris 4-7.
-  gabung(4, 1, 7, 2, "VARIABEL KOMPETENSI", { warna: SIDEBAR, tebal: true });
-  gabung(4, 3, 7, 3, "Bobot Nilai", { warna: SIDEBAR, tebal: true });
+  // Judul kolom: baris 4-8.
+  gabung(4, 1, 8, 2, "VARIABEL KOMPETENSI", { warna: SIDEBAR, tebal: true });
+  gabung(4, 3, 8, 3, "Bobot Nilai", { warna: SIDEBAR, tebal: true });
   if (m.orang.length) gabung(4, 4, 4, akhirKolom, "NAMA TENAGA KEPENDIDIKAN", { warna: SIDEBAR, tebal: true });
   m.orang.forEach((o, i) => {
     const c = 4 + i * 2;
-    gabung(5, c, 5, c + 1, o.nama, { warna: MUDA, tebal: true });
-    gabung(6, c, 6, c + 1, o.jabatan);
-    tulis(7, c, "Jumlah");
-    tulis(7, c + 1, "Nilai", { warna: PUCAT });
+    gabung(6, c, 6, c + 1, o.nama, { warna: MUDA, tebal: true });
+    gabung(7, c, 7, c + 1, o.jabatan);
+    tulis(8, c, "Jumlah");
+    tulis(8, c + 1, "Nilai", { warna: PUCAT });
   });
-  ws.getRow(5).height = 32;
+  for (const [a, z] of rentangSama(m.orang.map((o) => o.unit))) {
+    gabung(5, 4 + a * 2, 5, 5 + z * 2, `Unit Kerja: ${m.orang[a].unit}`, { warna: SEDANG, tebal: true });
+  }
+  ws.getRow(5).height = 28;
   ws.getRow(6).height = 32;
+  ws.getRow(7).height = 32;
 
-  let r = 8;
+  let r = 9;
   for (const g of m.kelompok) {
     gabung(r, 1, r + g.baris.length - 1, 1, g.nama, { tebal: true, kiri: true });
     for (const b of g.baris) {
@@ -188,8 +192,20 @@ export async function buatExcel(l: Laporan): Promise<Buffer> {
 
   // Isi. Nilai string disimpan sebagai teks, tidak dievaluasi sebagai rumus.
   const ringkasan = new Set(l.ringkasan);
+  const bagian = new Set(l.bagian);
   const awalIsi = barisHeader + 1;
   l.baris.forEach((b, i) => {
+    // Judul unit kerja: tidak digabung (filter tetap jalan); teksnya meluber ke sel kosong di kanannya.
+    if (bagian.has(i)) {
+      const row = ws.addRow([b[0]]);
+      for (let c = 1; c <= n; c++) {
+        const sel = row.getCell(c);
+        sel.font = { bold: true };
+        sel.fill = isi("FFC7D2FE");
+        sel.border = { top: garis.top, bottom: garis.bottom };
+      }
+      return;
+    }
     const row = ws.addRow(b);
     for (let c = 1; c <= n; c++) {
       const sel = row.getCell(c);
@@ -209,7 +225,7 @@ export async function buatExcel(l: Laporan): Promise<Buffer> {
   // Sel bernilai sama digabung; baris rata-rata memakai satu label selebar kolom sebelum dua kolom terakhir.
   for (let kol = 0; kol < (l.gabung ?? 0); kol++) {
     const kunci = l.baris.map((b, i) =>
-      kol > 0 && ringkasan.has(i) ? `ringkasan-${i}` : b.slice(0, kol + 1).join("\u0000"),
+      bagian.has(i) || (kol > 0 && ringkasan.has(i)) ? `sendiri-${i}` : b.slice(0, kol + 1).join("\u0000"),
     );
     for (const [awal, akhir] of rentangSama(kunci)) {
       if (akhir > awal) ws.mergeCells(awalIsi + awal, kol + 1, awalIsi + akhir, kol + 1);
@@ -221,7 +237,7 @@ export async function buatExcel(l: Laporan): Promise<Buffer> {
     ws.autoFilter = { from: { row: barisHeader, column: 1 }, to: { row: barisHeader + l.baris.length, column: n } };
   }
   l.kolom.forEach((c, i) => {
-    const terpanjang = Math.max(c.label.length, ...l.baris.filter((_, j) => !ringkasan.has(j)).flatMap((b) => b[i].split("\n").map((t) => t.length)));
+    const terpanjang = Math.max(c.label.length, ...l.baris.filter((_, j) => !ringkasan.has(j) && !bagian.has(j)).flatMap((b) => b[i].split("\n").map((t) => t.length)));
     ws.getColumn(i + 1).width = Math.min(45, Math.max(8, terpanjang + 3));
   });
 

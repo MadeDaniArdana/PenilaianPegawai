@@ -87,6 +87,7 @@ export async function daftarKinerja(periodeId: string) {
     pegawaiId: p.id,
     nama: p.nama,
     jabatan: jabatanLengkap(p.jabatan, p.unitKerja.nama),
+    unitKerja: p.unitKerja.nama,
     ketercapaianProgja: teks(p.kinerja[0]?.ketercapaianProgja),
     kuesioner: teks(p.kinerja[0]?.kuesioner),
   }));

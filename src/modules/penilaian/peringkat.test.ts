@@ -46,7 +46,7 @@ it("rincian kompetensi menjumlah per level dan nilainya sama dengan mesin penila
   expect(r.kelompok.map((k) => k.poin)).toEqual([140, 90, 0, 50]);
   expect(r.kompetensi).toBe(hitungPenilaian(item, { progja: 0, kuesioner: 0 }, cfg).nKompetensi);
 
-  const m = matriksKompetensi([{ nama: "A", jabatan: "Staf" }], [r]);
+  const m = matriksKompetensi([{ nama: "A", jabatan: "Staf", unit: "FTIK" }], [r]);
   expect(m.kelompok.map((k) => [k.nama, k.persen, k.jumlah[0].nilai, k.total[0]])).toEqual([
     ["Pendidikan", 15, 80, 12],
     ["Pelatihan", 10, 140, 14],

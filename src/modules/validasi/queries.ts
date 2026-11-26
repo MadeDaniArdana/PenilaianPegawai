@@ -28,6 +28,7 @@ function keBaris(def: DefJenis, item: ItemLengkap) {
     slug: def.slug,
     pegawaiId: item.pegawaiId,
     pegawai: item.pegawai.nama,
+    unit: item.pegawai.unitKerja.nama,
     jabatan: jabatanLengkap(item.pegawai.jabatan, item.pegawai.unitKerja.nama),
     status: item.status,
     catatan: item.catatanValidasi,

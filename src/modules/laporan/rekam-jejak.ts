@@ -47,11 +47,11 @@ export async function barisRekamJejak({ q, unit }: { q?: string; unit?: string }
   const hasil = opsi("prestasi", "hasil");
   const peran = opsi("organisasi", "peran");
 
-  return rows.map((p, i) => {
+  // Tanpa nomor: halaman dan ekspor menomori sendiri.
+  return rows.map((p) => {
     const sertifikasi = p.pelatihan.filter((x) => x.kategori === "SERTIFIKASI_KOMPETENSI");
     const latih = p.pelatihan.filter((x) => x.kategori !== "SERTIFIKASI_KOMPETENSI");
-    return [
-      String(i + 1),
+    const isi = [
       p.nama,
       jabatanLengkap(p.jabatan, p.unitKerja.nama),
       daftar(p.pendidikan.map((x) => `${jenjang[x.jenjang]} ${x.jurusan}`)),
@@ -68,5 +68,6 @@ export async function barisRekamJejak({ q, unit }: { q?: string; unit?: string }
       ),
       daftar(p.organisasi.map((x) => `${x.nama} (${peran[x.peran]}, ${x.tahun})`)),
     ];
+    return { unit: p.unitKerja.nama, isi };
   });
 }
