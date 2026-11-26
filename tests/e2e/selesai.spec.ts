@@ -6,10 +6,9 @@ test("kinerja, penilaian, tutup periode, dan nilai saya", async ({ page }) => {
   test.setTimeout(240_000);
   await masuk(page, adminEmail, adminSandiBaru);
 
-  // Plafon mudah diubah Kepegawaian
+  // Bobot bisa disimpan ulang oleh Kepegawaian
   await page.getByRole("link", { name: "Skor dan Bobot" }).click();
-  await page.getByLabel("Plafon poin Pelatihan").fill("140");
-  await page.getByRole("button", { name: "Simpan bobot dan plafon" }).click();
+  await page.getByRole("button", { name: "Simpan bobot" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Simpan" }).click();
   await expect(page.getByText("Konfigurasi tersimpan.")).toBeVisible();
 
@@ -37,11 +36,11 @@ test("kinerja, penilaian, tutup periode, dan nilai saya", async ({ page }) => {
   await page.reload();
   await expect(page.getByLabel("Kuesioner Andi E2E")).toHaveValue("75");
 
-  // Andi: 1 pelatihan lokal diterima (70 poin / plafon 140 = 50) -> kompetensi 11,11; total 40,00
+  // Andi: 1 pelatihan lokal diterima (70 poin x 10% = 7) -> kompetensi 15,56; total 7 + 87,5 x 40% = 42,00
   await page.goto("/penilaian");
   const andi = page.getByRole("row", { name: /Andi E2E/ });
-  await expect(andi).toContainText("11,11");
-  await expect(andi).toContainText("40,00");
+  await expect(andi).toContainText("15,56");
+  await expect(andi).toContainText("42,00");
   await page.getByRole("button", { name: "Tutup Periode" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Tutup Periode" }).click();
   await expect(page.getByText("Periode ditutup: nilai berikut adalah salinan saat penutupan.")).toBeVisible();
@@ -50,7 +49,7 @@ test("kinerja, penilaian, tutup periode, dan nilai saya", async ({ page }) => {
 
   await masuk(page, "E2E-A", sandiPegawai);
   await page.getByRole("link", { name: "Nilai Saya" }).click();
-  await expect(page.getByText("Total 40,00")).toBeVisible();
+  await expect(page.getByText("Total 42,00")).toBeVisible();
   await expect(page.getByText("Potensi Kurang / Kinerja Sangat Tinggi")).toBeVisible();
   await expect(page.getByText("Periode sudah ditutup; nilai ini final.")).toBeVisible();
   await page.screenshot({ path: "test-results/nilai-saya.png" });

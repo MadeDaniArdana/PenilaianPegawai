@@ -17,15 +17,10 @@ export const ISIAN_KONFIGURASI = {
   bobotSertifikasi: "Bobot Sertifikasi (%)",
   bobotPrestasi: "Bobot Prestasi (%)",
   bobotOrganisasi: "Bobot Organisasi (%)",
-  plafonPelatihan: "Plafon poin Pelatihan",
-  plafonSertifikasi: "Plafon poin Sertifikasi",
-  plafonPrestasi: "Plafon poin Prestasi",
-  plafonOrganisasi: "Plafon poin Organisasi",
 } as const;
 
 type Kunci = keyof typeof ISIAN_KONFIGURASI;
 const bobot = (k: Kunci) => desimal(ISIAN_KONFIGURASI[k], 100);
-const plafon = (k: Kunci) => desimal(ISIAN_KONFIGURASI[k], 99999).refine((n) => n > 0, "Plafon harus lebih dari 0.");
 
 export const konfigurasiSchema = z
   .object({
@@ -36,10 +31,6 @@ export const konfigurasiSchema = z
     bobotSertifikasi: bobot("bobotSertifikasi"),
     bobotPrestasi: bobot("bobotPrestasi"),
     bobotOrganisasi: bobot("bobotOrganisasi"),
-    plafonPelatihan: plafon("plafonPelatihan"),
-    plafonSertifikasi: plafon("plafonSertifikasi"),
-    plafonPrestasi: plafon("plafonPrestasi"),
-    plafonOrganisasi: plafon("plafonOrganisasi"),
   })
   // Dibandingkan dalam sen agar 0,1 + 0,2 tidak dianggap beda.
   .refine((v) => sen(v.bobotPendidikan, v.bobotKompetensi, v.bobotKinerja) === 10000, {

@@ -19,7 +19,7 @@ Diisi bersama Kepegawaian sebelum rilis. Tulis Lulus/Gagal dan catatan.
 
 | Hal | Yang dipakai sistem sekarang |
 | --- | --- |
-| Plafon tiap variabel kompetensi | 300 (contoh) |
+| Rumus: jumlah poin tiap komponen tanpa batas x bobot, total maksimal 100 (berbeda dari Schema Database.md) | Berlaku sejak 26/11/2026 |
 | Kumulatif atau per periode | Item Diterima s.d. akhir periode (kumulatif) |
 | Item yang hanya punya tahun | Dihitung bila tahunnya tidak melewati tahun akhir periode |
 | Skor D-1, D-2, D-4 | Belum diisi, tidak dihitung |

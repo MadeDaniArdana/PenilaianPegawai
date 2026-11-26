@@ -4,7 +4,6 @@ import { hitungPenilaian, tingkat, type Konfigurasi } from "./engine";
 const level = { INTERNASIONAL: 100, NASIONAL: 90, REGIONAL: 80, LOKAL: 70 };
 const cfg: Konfigurasi = {
   bobot: { pendidikan: 15, kompetensi: 45, kinerja: 40, pelatihan: 10, sertifikasi: 15, prestasi: 10, organisasi: 10 },
-  plafon: { pelatihan: 300, sertifikasi: 300, prestasi: 300, organisasi: 300 },
   skor: {
     pendidikan: { S3: 100, S2: 90, S1: 80, D3: 70, SMA: 60 },
     levelPelatihan: level,
@@ -16,7 +15,8 @@ const cfg: Konfigurasi = {
 };
 
 describe("hitungPenilaian", () => {
-  it("kasus uji acuan Schema Database.md", () => {
+  // Masukan sama dengan kasus acuan Schema Database.md (yang dulu 64,17), dengan rumus tanpa batas komponen.
+  it("kasus uji acuan", () => {
     const h = hitungPenilaian(
       {
         pendidikan: [{ jenjang: "S1" }],
@@ -32,19 +32,24 @@ describe("hitungPenilaian", () => {
       { progja: 100, kuesioner: 75 },
       cfg,
     );
-    expect(h.nPendidikan).toBe(80);
-    expect(h.nPelatihan).toBeCloseTo(76.67, 2);
-    expect(h.nSertifikasi).toBeCloseTo(30, 2);
-    expect(h.nPrestasi).toBe(0);
-    expect(h.nOrganisasi).toBeCloseTo(50, 2);
-    expect(h.nKompetensi).toBeCloseTo(38.15, 2);
+    expect([h.nPendidikan, h.nPelatihan, h.nSertifikasi, h.nPrestasi, h.nOrganisasi]).toEqual([80, 230, 90, 0, 150]);
+    expect(h.nKompetensi).toBeCloseTo(114.44, 2);
     expect(h.nKinerja).toBe(87.5);
-    expect(h.total.toFixed(2)).toBe("64.17");
-    expect(h.predikat).toBe("CUKUP_BAIK");
-    expect(h.potensi.toFixed(2)).toBe("59.07");
-    expect(h.idxPotensi).toBe(1);
-    expect(h.idxKinerja).toBe(3);
-    expect(h.kategoriTalenta).toBe("TINGGI");
+    // 80 x 15% + 230 x 10% + 90 x 15% + 150 x 10% + 87,5 x 40%
+    expect(h.total.toFixed(2)).toBe("98.50");
+    expect(h.predikat).toBe("SANGAT_BAIK");
+    expect(h.potensi.toFixed(2)).toBe("97.22");
+    expect([h.idxPotensi, h.idxKinerja, h.kategoriTalenta]).toEqual([3, 3, "SANGAT_TINGGI"]);
+  });
+
+  it("pendidikan dijumlahkan semua jenjang dan boleh lebih dari 100", () => {
+    const h = hitungPenilaian(
+      { pendidikan: [{ jenjang: "S3" }, { jenjang: "SMA" }], pelatihan: [], prestasi: [], organisasi: [] },
+      { progja: 0, kuesioner: 0 },
+      cfg,
+    );
+    expect(h.nPendidikan).toBe(160);
+    expect(h.total).toBe(24);
   });
 
   it("tanpa item: nol, bukan NaN", () => {
@@ -54,7 +59,7 @@ describe("hitungPenilaian", () => {
     expect(h.kategoriTalenta).toBe("SANGAT_RENDAH");
   });
 
-  it("nilai variabel dibatasi 100 dan jenjang tanpa skor tidak dihitung", () => {
+  it("komponen tidak dibatasi dan jenjang tanpa skor tidak dihitung", () => {
     const h = hitungPenilaian(
       {
         pendidikan: [{ jenjang: "D1" }],
@@ -65,11 +70,11 @@ describe("hitungPenilaian", () => {
       { progja: 100, kuesioner: 100 },
       cfg,
     );
-    expect(h.nOrganisasi).toBe(100);
+    expect(h.nOrganisasi).toBe(500);
     expect(h.nPendidikan).toBe(0);
   });
 
-  it("semua komponen melebihi batas: total tepat 100, tidak lebih", () => {
+  it("komponen jauh di atas 100: total tetap tepat 100", () => {
     const h = hitungPenilaian(
       {
         pendidikan: [{ jenjang: "S3" }, { jenjang: "S2" }],
@@ -83,7 +88,8 @@ describe("hitungPenilaian", () => {
       { progja: 100, kuesioner: 100 },
       cfg,
     );
-    expect(h.nKompetensi).toBe(100);
+    expect(h.nPendidikan).toBe(190);
+    expect(h.nKompetensi).toBeGreaterThan(100);
     expect(h.total).toBe(100);
   });
 

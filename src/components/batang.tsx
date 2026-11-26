@@ -8,7 +8,7 @@ export function Batang({ nilai, maks = 100, teks }: { nilai: number; maks?: numb
       <span aria-hidden className="h-2 min-w-16 flex-1 overflow-hidden rounded-r-sm bg-muted">
         <span className="block h-full rounded-r-sm bg-primary" style={{ width: `${persen}%` }} />
       </span>
-      <span className="w-12 shrink-0 text-right tabular-nums">{teks ?? angka(nilai)}</span>
+      <span className="w-16 shrink-0 text-right tabular-nums">{teks ?? angka(nilai)}</span>
     </span>
   );
 }

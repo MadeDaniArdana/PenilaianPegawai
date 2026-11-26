@@ -56,9 +56,9 @@ export function FormKonfigurasi({
         onSubmit={handleSubmit(() => setTanya(() => () => simpanKonfigurasiAction(getValues())))}
         className="grid gap-3"
       >
-        <h2 className="font-semibold">Bobot dan plafon</h2>
+        <h2 className="font-semibold">Bobot</h2>
         <p className="text-muted-foreground">
-          Nilai tiap variabel kompetensi = jumlah poin ÷ plafon × 100 (maksimal 100). Plafon 300 hanya contoh.
+          Nilai tiap komponen = jumlah poin, tanpa batas, lalu dikali bobotnya. Hanya total akhir yang dibatasi 100.
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
           {Object.entries(ISIAN_KONFIGURASI).map(([name, label]) => (
@@ -68,7 +68,7 @@ export function FormKonfigurasi({
           ))}
         </div>
         <Button size="lg" className="justify-self-start">
-          Simpan bobot dan plafon
+          Simpan bobot
         </Button>
       </form>
 

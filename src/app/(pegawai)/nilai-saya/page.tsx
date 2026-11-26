@@ -57,7 +57,7 @@ export default async function NilaiSaya({ searchParams }: { searchParams: Promis
           <div>
             <h2 className="font-semibold">Rincian kompetensi</h2>
             <p>
-              Pelatihan {angka(nilai.nilaiPelatihan)} | Sertifikasi {angka(nilai.nilaiSertifikasi)} | Prestasi{" "}
+              Poin: Pelatihan {angka(nilai.nilaiPelatihan)} | Sertifikasi {angka(nilai.nilaiSertifikasi)} | Prestasi{" "}
               {angka(nilai.nilaiPrestasi)} | Organisasi {angka(nilai.nilaiOrganisasi)}
             </p>
           </div>

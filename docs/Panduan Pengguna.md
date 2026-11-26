@@ -30,7 +30,7 @@
 
 **Awal semester**
 1. **Periode**: tambah, lalu aktifkan.
-2. **Skor dan Bobot**: periksa bobot, plafon, dan skor.
+2. **Skor dan Bobot**: periksa bobot dan skor. Rumusnya: tiap komponen (pendidikan semua jenjang, pelatihan, sertifikasi, prestasi, organisasi) = jumlah poin tanpa batas, dikali bobotnya; ditambah kinerja (0-100) dikali bobot kinerja. Hanya total akhir yang dibatasi 100.
 3. **Data Pegawai > Impor Excel**: unduh templat, isi, unggah, periksa pratinjau, simpan. Unduh daftar kata sandi awal saat itu juga; tidak bisa diunduh lagi.
 
 **Sepanjang semester**

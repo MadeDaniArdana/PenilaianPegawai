@@ -1,8 +1,9 @@
-// Fungsi murni, disalin dari Document Pendukung/Schema Database.md. Tanpa I/O.
+// Fungsi murni, tanpa I/O. Dasarnya Document Pendukung/Schema Database.md, dengan perubahan atas keputusan
+// pemilik (26/11/2026): nilai tiap komponen = JUMLAH poin tanpa batas (termasuk pendidikan, semua
+// jenjang), tanpa plafon; hanya total akhir yang dibatasi 100.
 export type Konfigurasi = {
   bobot: { pendidikan: number; kompetensi: number; kinerja: number;
            pelatihan: number; sertifikasi: number; prestasi: number; organisasi: number };
-  plafon: { pelatihan: number; sertifikasi: number; prestasi: number; organisasi: number };
   skor: {
     pendidikan: Record<string, number>;       // S3: 100, S2: 90, ...
     levelPelatihan: Record<string, number>;   // NASIONAL: 90, ...
@@ -20,8 +21,6 @@ export type ItemDiterima = {
   organisasi: { peran: string }[];
 };
 
-const klip = (n: number) => Math.min(100, Math.max(0, n));
-const nilaiDariPoin = (poin: number, plafon: number) => klip((poin / plafon) * 100);
 const jumlah = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
 export function tingkat(n: number, a: Konfigurasi["ambang"]): 0 | 1 | 2 | 3 {
@@ -36,22 +35,23 @@ export function hitungPenilaian(
   const s = cfg.skor;
   const b = cfg.bobot;
 
-  const nPendidikan = Math.max(0, ...item.pendidikan.map((p) => s.pendidikan[p.jenjang] ?? 0));
+  const nPendidikan = jumlah(item.pendidikan.map((p) => s.pendidikan[p.jenjang] ?? 0));
 
   const pelatihan = item.pelatihan.filter((p) => p.kategori !== "SERTIFIKASI_KOMPETENSI");
   const sertifikasi = item.pelatihan.filter((p) => p.kategori === "SERTIFIKASI_KOMPETENSI");
 
-  const nPelatihan = nilaiDariPoin(jumlah(pelatihan.map((p) => s.levelPelatihan[p.level] ?? 0)), cfg.plafon.pelatihan);
-  const nSertifikasi = nilaiDariPoin(jumlah(sertifikasi.map((p) => s.levelSertifikasi[p.level] ?? 0)), cfg.plafon.sertifikasi);
-  const nPrestasi = nilaiDariPoin(jumlah(item.prestasi.map((p) => s.prestasi[`${p.level}:${p.hasil}`] ?? 0)), cfg.plafon.prestasi);
-  const nOrganisasi = nilaiDariPoin(jumlah(item.organisasi.map((o) => s.organisasi[o.peran] ?? 0)), cfg.plafon.organisasi);
+  const nPelatihan = jumlah(pelatihan.map((p) => s.levelPelatihan[p.level] ?? 0));
+  const nSertifikasi = jumlah(sertifikasi.map((p) => s.levelSertifikasi[p.level] ?? 0));
+  const nPrestasi = jumlah(item.prestasi.map((p) => s.prestasi[`${p.level}:${p.hasil}`] ?? 0));
+  const nOrganisasi = jumlah(item.organisasi.map((o) => s.organisasi[o.peran] ?? 0));
 
+  // Rata-rata berbobot, sehingga nKompetensi x bobot kompetensi = jumlah (poin x bobot) tiap komponen.
   const nKompetensi =
     (b.pelatihan * nPelatihan + b.sertifikasi * nSertifikasi +
      b.prestasi * nPrestasi + b.organisasi * nOrganisasi) / b.kompetensi;
 
   const nKinerja = (kinerja.progja + kinerja.kuesioner) / 2;
-  const total = (b.pendidikan * nPendidikan + b.kompetensi * nKompetensi + b.kinerja * nKinerja) / 100;
+  const total = Math.min(100, (b.pendidikan * nPendidikan + b.kompetensi * nKompetensi + b.kinerja * nKinerja) / 100);
   const potensi = (nPendidikan + nKompetensi) / 2;
 
   const idxPotensi = tingkat(potensi, cfg.ambang);

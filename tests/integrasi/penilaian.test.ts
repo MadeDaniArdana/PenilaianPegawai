@@ -34,7 +34,6 @@ const periode = () => db.periode.findUniqueOrThrow({ where: { id: periodeId } })
 const konfigurasi = {
   bobotPendidikan: "15", bobotKompetensi: "45", bobotKinerja: "40",
   bobotPelatihan: "10", bobotSertifikasi: "15", bobotPrestasi: "10", bobotOrganisasi: "10",
-  plafonPelatihan: "300", plafonSertifikasi: "300", plafonPrestasi: "300", plafonOrganisasi: "300",
 };
 
 async function masuk(userId: string) {
@@ -107,9 +106,9 @@ describe("perhitungan periode terbuka", () => {
   it("hanya item Diterima s.d. akhir periode: cocok dengan kasus acuan", async () => {
     const [siti] = await nilaiPeriode(await periode(), peg.siti);
     expect(siti).toMatchObject({
-      nilaiPendidikan: 80, nilaiPelatihan: 76.67, nilaiSertifikasi: 30, nilaiOrganisasi: 50,
-      nilaiKompetensi: 38.15, nilaiKinerja: 87.5, total: 64.17, potensi: 59.07,
-      predikat: "CUKUP_BAIK", tingkatPotensi: "CUKUP", tingkatKinerja: "SANGAT_TINGGI",
+      nilaiPendidikan: 80, nilaiPelatihan: 230, nilaiSertifikasi: 90, nilaiOrganisasi: 150,
+      nilaiKompetensi: 114.44, nilaiKinerja: 87.5, total: 98.5, potensi: 97.22,
+      predikat: "SANGAT_BAIK", tingkatPotensi: "SANGAT_BAIK", tingkatKinerja: "SANGAT_TINGGI",
     });
   });
 
@@ -120,12 +119,11 @@ describe("perhitungan periode terbuka", () => {
   it("bobot yang tidak berjumlah benar ditolak", () => {
     expect(() => konfigurasiSchema.parse({ ...konfigurasi, bobotKinerja: "50" })).toThrow("harus 100");
     expect(() => konfigurasiSchema.parse({ ...konfigurasi, bobotPrestasi: "20" })).toThrow("Bobot Kompetensi");
-    expect(() => konfigurasiSchema.parse({ ...konfigurasi, plafonPelatihan: "0" })).toThrow("lebih dari 0");
   });
 
-  it("plafon yang diubah Kepegawaian langsung berlaku", async () => {
-    await simpanKonfigurasi(konfigurasiSchema.parse({ ...konfigurasi, plafonPelatihan: "230" }), admin);
-    expect((await nilaiPeriode(await periode(), peg.siti))[0].nilaiPelatihan).toBe(100);
+  it("bobot yang diubah Kepegawaian langsung berlaku; total dibatasi 100", async () => {
+    await simpanKonfigurasi(konfigurasiSchema.parse({ ...konfigurasi, bobotPelatihan: "15", bobotSertifikasi: "10" }), admin);
+    expect((await nilaiPeriode(await periode(), peg.siti))[0]).toMatchObject({ nilaiPelatihan: 230, total: 100 });
     expect(await db.konfigurasiPenilaian.count({ where: { aktif: true } })).toBe(1);
     await simpanKonfigurasi(konfigurasiSchema.parse(konfigurasi), admin);
   });
@@ -148,12 +146,20 @@ describe("tutup periode", () => {
 
   it("menyimpan hasil, snapshot konfigurasi, dan mengunci periode", async () => {
     await simpanKinerja(periodeId, peg.budi, { ketercapaianProgja: 80, kuesioner: 80 }, admin);
+    // Poin di atas 999,99 harus tetap tersimpan.
+    await db.pelatihan.createMany({
+      data: Array.from({ length: 12 }, () => ({
+        pegawaiId: peg.budi, status: "DITERIMA" as const, kategori: "EKSTERNAL" as const, level: "INTERNASIONAL" as const,
+        nama: "x", jenis: "x", lembaga: "x", tanggalMulai: new Date("2026-03-01"),
+      })),
+    });
     await expect(tutupPeriode(periodeId, admin)).resolves.toMatchObject({ jumlah: 2 });
     expect(await periode()).toMatchObject({ ditutup: true, aktif: false });
     const h = await db.hasilPenilaian.findFirstOrThrow({ where: { pegawaiId: peg.siti } });
-    expect(h.total.toNumber()).toBe(64.17);
-    expect(h.kategoriTalenta).toBe("TINGGI");
-    expect(h.konfigurasiSnapshot).toMatchObject({ plafon: { pelatihan: 300 }, skor: { pendidikan: { S1: 80 } } });
+    expect(h.total.toNumber()).toBe(98.5);
+    expect((await db.hasilPenilaian.findFirstOrThrow({ where: { pegawaiId: peg.budi } })).nilaiPelatihan.toNumber()).toBe(1200);
+    expect(h.kategoriTalenta).toBe("SANGAT_TINGGI");
+    expect(h.konfigurasiSnapshot).toMatchObject({ bobot: { pelatihan: 10 }, skor: { pendidikan: { S1: 80 } } });
     expect(await db.auditLog.count({ where: { aksi: "PERIODE_TUTUP" } })).toBe(1);
   });
 
@@ -162,7 +168,7 @@ describe("tutup periode", () => {
     await db.organisasi.deleteMany({});
     await ubahStatus(peg.budi, "NONAKTIF", admin);
     const rows = await nilaiPeriode(await periode());
-    expect(rows.map((r) => [r.nama, r.total])).toEqual([["budi", expect.any(Number)], ["siti", 64.17]]);
+    expect(rows.map((r) => [r.nama, r.total])).toEqual([["budi", expect.any(Number)], ["siti", 98.5]]);
     await expect(simpanKinerja(periodeId, peg.siti, { ketercapaianProgja: 0, kuesioner: 0 }, admin)).rejects.toThrow("sudah ditutup");
     await expect(tutupPeriode(periodeId, admin)).rejects.toThrow("sudah ditutup");
     await expect(aktifkanPeriode(periodeId, admin)).rejects.toThrow("sudah ditutup");

@@ -13,7 +13,7 @@ Perlu Docker Engine dan Docker Compose, serta port 80 dan 443 yang bebas.
    - `KOP_ALAMAT`: alamat pada kop laporan. Nama penanda tangan diambil dari Jabatan di Data Pegawai; gambarnya diunggah di **Konfigurasi > Tanda Tangan** dan ikut tersimpan di volume `bukti` (ikut backup).
 3. Logo (opsional): letakkan PNG di `public/logo-uti.png` sebelum membangun image.
 4. `docker compose up -d --build`
-5. Masuk, ganti kata sandi, lalu periksa **Periode**, **Unit Kerja**, dan **Skor dan Bobot** sebelum mengimpor pegawai. Plafon 300 hanyalah contoh.
+5. Masuk, ganti kata sandi, lalu periksa **Periode**, **Unit Kerja**, dan **Skor dan Bobot** sebelum mengimpor pegawai.
 
 Hanya port 80 dan 443 yang terbuka. Jangan memakai `docker-compose.dev.yml` di server.
 

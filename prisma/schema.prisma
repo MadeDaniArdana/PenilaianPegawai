@@ -410,6 +410,7 @@ model KonfigurasiPenilaian {
   bobotSertifikasi Decimal  @db.Decimal(5, 2) @default(15)
   bobotPrestasi    Decimal  @db.Decimal(5, 2) @default(10)
   bobotOrganisasi  Decimal  @db.Decimal(5, 2) @default(10)
+  // plafon* tidak dipakai lagi (keputusan 26/11/2026); dibiarkan agar data lama utuh.
   plafonPelatihan  Decimal  @db.Decimal(7, 2) @default(300)
   plafonSertifikasi Decimal @db.Decimal(7, 2) @default(300)
   plafonPrestasi   Decimal  @db.Decimal(7, 2) @default(300)
@@ -430,16 +431,16 @@ model HasilPenilaian {
   periode            Periode         @relation(fields: [periodeId], references: [id])
   jabatan            String // salinan saat periode ditutup
   unitKerja          String // salinan saat periode ditutup
-  nilaiPendidikan    Decimal         @db.Decimal(5, 2)
-  nilaiPelatihan     Decimal         @db.Decimal(5, 2)
-  nilaiSertifikasi   Decimal         @db.Decimal(5, 2)
-  nilaiPrestasi      Decimal         @db.Decimal(5, 2)
-  nilaiOrganisasi    Decimal         @db.Decimal(5, 2)
-  nilaiKompetensi    Decimal         @db.Decimal(5, 2)
+  nilaiPendidikan    Decimal         @db.Decimal(9, 2)
+  nilaiPelatihan     Decimal         @db.Decimal(9, 2)
+  nilaiSertifikasi   Decimal         @db.Decimal(9, 2)
+  nilaiPrestasi      Decimal         @db.Decimal(9, 2)
+  nilaiOrganisasi    Decimal         @db.Decimal(9, 2)
+  nilaiKompetensi    Decimal         @db.Decimal(9, 2)
   nilaiKinerja       Decimal         @db.Decimal(5, 2)
   total              Decimal         @db.Decimal(5, 2)
   predikat           Predikat
-  potensi            Decimal         @db.Decimal(5, 2)
+  potensi            Decimal         @db.Decimal(9, 2)
   tingkatPotensi     TingkatPotensi
   tingkatKinerja     TingkatKinerja
   kategoriTalenta    KategoriTalenta

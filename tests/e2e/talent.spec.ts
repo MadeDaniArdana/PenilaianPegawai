@@ -33,12 +33,12 @@ test("ekspor berkop, laporan, dan matriks talent pool", async ({ page }) => {
     expect((await berkas).suggestedFilename()).toBe(`data-${url.split("/").pop()}.xlsx`);
   }
 
-  // Rekap nilai seperti lembar REKAP_NILAI: Andi total 40,00 pada periode yang sudah ditutup.
+  // Rekap nilai seperti lembar REKAP_NILAI: Andi total 42,00 pada periode yang sudah ditutup.
   await page.goto("/rekap");
   const andi = page.getByRole("row").filter({ hasText: "Andi E2E" });
   await expect(andi).toContainText("2026/2027");
   await expect(andi).toContainText("Staf TU, FTIK");
-  await expect(andi).toContainText("40,00");
+  await expect(andi).toContainText("42,00");
 
   // Tanda tangan: nama mengikuti jabatan, gambar diunggah lewat halaman konfigurasi.
   await page.goto("/pegawai?q=andi");
@@ -59,6 +59,6 @@ test("ekspor berkop, laporan, dan matriks talent pool", async ({ page }) => {
 
   await page.goto("/talent-pool");
   await page.getByRole("link", { name: "Potensi Kurang / Kinerja Sangat Tinggi: 56 pegawai" }).click();
-  await expect(page.getByRole("listitem").filter({ hasText: "Andi E2E" })).toContainText("Total 40,00");
+  await expect(page.getByRole("listitem").filter({ hasText: "Andi E2E" })).toContainText("Total 42,00");
   await page.screenshot({ path: "test-results/talent-pool.png" });
 });

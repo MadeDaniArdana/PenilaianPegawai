@@ -28,7 +28,6 @@ it("rincian kompetensi menjumlah per level dan nilainya sama dengan mesin penila
   const skor = { NASIONAL: 90, LOKAL: 70 };
   const cfg: Konfigurasi = {
     bobot: { pendidikan: 15, kompetensi: 45, kinerja: 40, pelatihan: 10, sertifikasi: 15, prestasi: 10, organisasi: 10 },
-    plafon: { pelatihan: 300, sertifikasi: 300, prestasi: 300, organisasi: 300 },
     skor: { pendidikan: { S1: 80 }, levelPelatihan: skor, levelSertifikasi: skor, prestasi: {}, organisasi: { ANGGOTA: 50 } },
     ambang: { cukup: 45, baik: 65, sangatBaik: 85 },
   };

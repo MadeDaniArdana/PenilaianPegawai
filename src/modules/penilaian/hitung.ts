@@ -22,12 +22,6 @@ export async function muatKonfigurasi(tx: Tx): Promise<Konfigurasi> {
       prestasi: k.bobotPrestasi.toNumber(),
       organisasi: k.bobotOrganisasi.toNumber(),
     },
-    plafon: {
-      pelatihan: k.plafonPelatihan.toNumber(),
-      sertifikasi: k.plafonSertifikasi.toNumber(),
-      prestasi: k.plafonPrestasi.toNumber(),
-      organisasi: k.plafonOrganisasi.toNumber(),
-    },
     skor: {
       pendidikan: kelompok("PENDIDIKAN"),
       levelPelatihan: kelompok("LEVEL_PELATIHAN"),

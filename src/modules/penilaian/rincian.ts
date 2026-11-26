@@ -23,42 +23,39 @@ export function rincianKompetensi(item: ItemDiterima, cfg: Konfigurasi) {
   const h = hitungPenilaian(item, { progja: 0, kuesioner: 0 }, cfg);
   const s = cfg.skor;
   const sertifikasi = (p: { kategori: string }) => p.kategori === "SERTIFIKASI_KOMPETENSI";
-  const kelompok = (nama: string, isi: ReturnType<typeof baris>, plafon: number, bobot: number, nilai: number) => ({
+  const kelompok = (nama: string, isi: ReturnType<typeof baris>, bobot: number, nilai: number) => ({
     nama,
     baris: isi,
     poin: isi.reduce((a, b) => a + b.poin, 0),
-    plafon,
     bobot,
     nilai,
   });
   return {
     pendidikan: {
-      // Tanpa poin: hanya jenjang tertinggi yang dinilai, tidak dijumlahkan.
-      baris: baris(JENJANG, s.pendidikan, item.pendidikan.map((p) => p.jenjang)).map(
-        ({ label, skor, jumlah }) => ({ label, skor, jumlah }),
-      ),
+      baris: baris(JENJANG, s.pendidikan, item.pendidikan.map((p) => p.jenjang)),
+      bobot: cfg.bobot.pendidikan,
       nilai: h.nPendidikan,
     },
     kelompok: [
       kelompok(
         "Pelatihan",
         baris(LEVEL, s.levelPelatihan, item.pelatihan.filter((p) => !sertifikasi(p)).map((p) => p.level)),
-        cfg.plafon.pelatihan, cfg.bobot.pelatihan, h.nPelatihan,
+        cfg.bobot.pelatihan, h.nPelatihan,
       ),
       kelompok(
         "Sertifikasi Profesi",
         baris(LEVEL, s.levelSertifikasi, item.pelatihan.filter(sertifikasi).map((p) => p.level)),
-        cfg.plafon.sertifikasi, cfg.bobot.sertifikasi, h.nSertifikasi,
+        cfg.bobot.sertifikasi, h.nSertifikasi,
       ),
       kelompok(
         "Prestasi",
         baris(PRESTASI, s.prestasi, item.prestasi.map((p) => `${p.level}:${p.hasil}`)),
-        cfg.plafon.prestasi, cfg.bobot.prestasi, h.nPrestasi,
+        cfg.bobot.prestasi, h.nPrestasi,
       ),
       kelompok(
         "Organisasi/Kepanitiaan",
         baris(PERAN, s.organisasi, item.organisasi.map((o) => o.peran)),
-        cfg.plafon.organisasi, cfg.bobot.organisasi, h.nOrganisasi,
+        cfg.bobot.organisasi, h.nOrganisasi,
       ),
     ],
     kompetensi: h.nKompetensi,

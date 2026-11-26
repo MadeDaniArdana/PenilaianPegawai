@@ -89,17 +89,19 @@ export default async function RincianKompetensi({
         <span className="block text-muted-foreground">Nilai kompetensi</span>
         <span className="block text-3xl font-semibold">{angka(r.kompetensi)}</span>
         <span className="block text-xs text-muted-foreground">
-          ({r.kelompok.map((k) => `${k.bobot}% × ${angka(k.nilai)}`).join(" + ")}) dibagi {cfg.bobot.kompetensi}%
+          ({r.kelompok.map((k) => `${k.bobot}% × ${angka(k.nilai)}`).join(" + ")}) dibagi {cfg.bobot.kompetensi}%. Dikali{" "}
+          {cfg.bobot.kompetensi}% = {angka((r.kompetensi * cfg.bobot.kompetensi) / 100)} yang masuk ke total.
         </span>
       </p>
       <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
         {r.kelompok.map((k) => (
           <Tabel key={k.nama} judul={k.nama} baris={k.baris}>
-            {k.poin} poin dari plafon {k.plafon} = <strong>{angka(k.nilai)}</strong>
+            <strong>{angka(k.nilai)} poin</strong> × {k.bobot}% = <strong>{angka((k.nilai * k.bobot) / 100)}</strong>
           </Tabel>
         ))}
         <Tabel judul="Pendidikan" baris={r.pendidikan.baris}>
-          Jenjang tertinggi = <strong>{angka(r.pendidikan.nilai)}</strong> (di luar nilai kompetensi)
+          <strong>{angka(r.pendidikan.nilai)} poin</strong> × {r.pendidikan.bobot}% ={" "}
+          <strong>{angka((r.pendidikan.nilai * r.pendidikan.bobot) / 100)}</strong> (di luar nilai kompetensi)
         </Tabel>
       </div>
     </>
