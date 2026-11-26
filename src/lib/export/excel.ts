@@ -71,7 +71,7 @@ async function excelMatriks(l: Laporan, m: NonNullable<Laporan["matriks"]>): Pro
     const sel = ws.getCell(r, c);
     sel.value = nilai;
     sel.border = garis;
-    sel.font = { bold: gaya.tebal };
+    sel.font = { bold: gaya.tebal, color: { argb: gaya.warna === SIDEBAR ? "FFFFFFFF" : "FF000000" } };
     sel.alignment = { vertical: "middle", horizontal: gaya.kiri ? "left" : "center", wrapText: true };
     if (gaya.warna) sel.fill = isi(gaya.warna);
     if (gaya.angka) sel.numFmt = "0.##";
@@ -81,22 +81,21 @@ async function excelMatriks(l: Laporan, m: NonNullable<Laporan["matriks"]>): Pro
     ws.mergeCells(r1, c1, r2, c2);
     tulis(r1, c1, ...isiSel);
   };
-  const BIRU_MUDA = "FF9FC5E8";
-  const KUNING = "FFFFE599";
-  const JINGGA = "FFF9CB9C";
-  const HIJAU = "FFD9EAD3";
-  const ABU = "FFD9D9D9";
+  // Tema biru yang sama dengan tabel lain; SIDEBAR = judul bertulisan putih.
+  const MUDA = "FFE0E7FF";
+  const PUCAT = "FFEEF2F9";
+  const SEDANG = "FFC7D2FE";
 
   // Judul kolom: baris 4-7.
-  gabung(4, 1, 7, 2, "VARIABEL KOMPETENSI", { warna: BIRU_MUDA, tebal: true });
-  gabung(4, 3, 7, 3, "Bobot Nilai", { warna: BIRU_MUDA, tebal: true });
-  if (m.orang.length) gabung(4, 4, 4, akhirKolom, "NAMA TENAGA KEPENDIDIKAN", { warna: BIRU_MUDA, tebal: true });
+  gabung(4, 1, 7, 2, "VARIABEL KOMPETENSI", { warna: SIDEBAR, tebal: true });
+  gabung(4, 3, 7, 3, "Bobot Nilai", { warna: SIDEBAR, tebal: true });
+  if (m.orang.length) gabung(4, 4, 4, akhirKolom, "NAMA TENAGA KEPENDIDIKAN", { warna: SIDEBAR, tebal: true });
   m.orang.forEach((o, i) => {
     const c = 4 + i * 2;
-    gabung(5, c, 5, c + 1, o.nama, { warna: KUNING, tebal: true });
+    gabung(5, c, 5, c + 1, o.nama, { warna: MUDA, tebal: true });
     gabung(6, c, 6, c + 1, o.jabatan);
     tulis(7, c, "Jumlah");
-    tulis(7, c + 1, "Nilai", { warna: JINGGA });
+    tulis(7, c + 1, "Nilai", { warna: PUCAT });
   });
   ws.getRow(5).height = 32;
   ws.getRow(6).height = 32;
@@ -105,8 +104,8 @@ async function excelMatriks(l: Laporan, m: NonNullable<Laporan["matriks"]>): Pro
   for (const g of m.kelompok) {
     gabung(r, 1, r + g.baris.length - 1, 1, g.nama, { tebal: true, kiri: true });
     for (const b of g.baris) {
-      tulis(r, 2, b.label, { warna: KUNING });
-      tulis(r, 3, b.skor, { warna: JINGGA });
+      tulis(r, 2, b.label, { warna: MUDA });
+      tulis(r, 3, b.skor, { warna: PUCAT });
       b.isi.forEach((x, i) => {
         tulis(r, 4 + i * 2, x.jumlah || null);
         tulis(r, 5 + i * 2, x.nilai, { angka: true });
@@ -115,17 +114,17 @@ async function excelMatriks(l: Laporan, m: NonNullable<Laporan["matriks"]>): Pro
     }
     gabung(r, 1, r, 3, "JUMLAH", { tebal: true });
     g.jumlah.forEach((x, i) => {
-      tulis(r, 4 + i * 2, x.jumlah, { warna: ABU, tebal: true });
-      tulis(r, 5 + i * 2, x.nilai, { warna: JINGGA, tebal: true, angka: true });
+      tulis(r, 4 + i * 2, x.jumlah, { warna: MUDA, tebal: true });
+      tulis(r, 5 + i * 2, x.nilai, { warna: PUCAT, tebal: true, angka: true });
     });
     r++;
     gabung(r, 1, r, 3, `TOTAL NILAI (${g.persen}%)`, { tebal: true });
-    g.total.forEach((n, i) => gabung(r, 4 + i * 2, r, 5 + i * 2, Math.round(n * 100) / 100, { warna: HIJAU, tebal: true, angka: true }));
+    g.total.forEach((n, i) => gabung(r, 4 + i * 2, r, 5 + i * 2, Math.round(n * 100) / 100, { warna: SEDANG, tebal: true, angka: true }));
     r += 2; // satu baris kosong antar variabel
   }
   if (m.orang.length) {
-    gabung(r, 1, r, 3, "NILAI TENAGA KEPENDIDIKAN", { warna: BIRU_MUDA, tebal: true });
-    m.akhir.forEach((n, i) => gabung(r, 4 + i * 2, r, 5 + i * 2, Math.round(n * 100) / 100, { warna: BIRU_MUDA, tebal: true, angka: true }));
+    gabung(r, 1, r, 3, "NILAI TENAGA KEPENDIDIKAN", { warna: SIDEBAR, tebal: true });
+    m.akhir.forEach((n, i) => gabung(r, 4 + i * 2, r, 5 + i * 2, Math.round(n * 100) / 100, { warna: SIDEBAR, tebal: true, angka: true }));
   } else {
     tulis(r, 1, "Tidak ada data untuk filter ini.", { kiri: true });
   }
