@@ -5,7 +5,7 @@ import {
   GraduationCap, Home, PenLine, SlidersHorizontal, Sparkles, Trophy, User, Users,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { simpanKue } from "./kue";
 
@@ -20,7 +20,10 @@ const IKON: Record<string, typeof Home> = {
   "/data/pendidikan": GraduationCap,
   "/data/prestasi": Trophy,
   "/data/organisasi": Building2,
-  "/rekam-jejak": ClipboardList,
+  "/rekam-jejak?tab=pendidikan": GraduationCap,
+  "/rekam-jejak?tab=pelatihan": BookOpen,
+  "/rekam-jejak?tab=prestasi": Trophy,
+  "/rekam-jejak?tab=organisasi": Building2,
   "/rekam-jejak-pegawai": ClipboardList,
   "/kinerja": Gauge,
   "/penilaian": Award,
@@ -49,8 +52,13 @@ function kelompokkan(item: ItemMenu[]) {
 
 export function Menu({ item, awalTutup, pilih }: { item: ItemMenu[]; awalTutup: string[]; pilih: () => void }) {
   const path = usePathname();
+  // Tanpa ?tab, halaman rekam jejak menampilkan pendidikan.
+  const tab = useSearchParams().get("tab") ?? "pendidikan";
   const [tutup, setTutup] = useState(awalTutup);
-  const aktif = (m: ItemMenu) => path === m.href || path.startsWith(`${m.href}/`);
+  const aktif = (m: ItemMenu) => {
+    const [alamat, query] = m.href.split("?tab=");
+    return query ? path === alamat && tab === query : path === alamat || path.startsWith(`${alamat}/`);
+  };
 
   function alihkan(nama: string) {
     const baru = tutup.includes(nama) ? tutup.filter((x) => x !== nama) : [...tutup, nama];

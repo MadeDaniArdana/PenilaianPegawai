@@ -33,8 +33,12 @@ const MENU: Record<Sesi["peran"], ItemMenu[]> = {
   PEGAWAI: [
     { href: "/saya", label: "Beranda" },
     { href: "/profil", label: "Profil Saya" },
-    { href: "/rekam-jejak", label: "Rekam Jejak Saya" },
-    { href: "/nilai-saya", label: "Nilai Saya" },
+    // Satu halaman, jenisnya dipilih lewat ?tab= (tautan notifikasi memakai alamat yang sama).
+    { href: "/rekam-jejak?tab=pendidikan", label: "Pendidikan", grup: "Rekam jejak" },
+    { href: "/rekam-jejak?tab=pelatihan", label: "Pelatihan dan Sertifikasi" },
+    { href: "/rekam-jejak?tab=prestasi", label: "Prestasi" },
+    { href: "/rekam-jejak?tab=organisasi", label: "Organisasi" },
+    { href: "/nilai-saya", label: "Nilai Saya", grup: "Penilaian" },
   ],
 };
 

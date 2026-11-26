@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { DaftarRekam } from "@/components/rekam/daftar";
 import { TombolEkspor } from "@/components/tombol-ekspor";
 import { requirePegawai } from "@/lib/rbac";
@@ -13,24 +12,12 @@ export default async function RekamJejak({
   const sesi = await requirePegawai();
   const { tab, tambah } = await searchParams;
   const def = cariJenis(tab ?? "") ?? DAFTAR_JENIS[0];
-  // Hanya pegawaiId dari sesi; parameter URL cuma memilih tab.
+  // Hanya pegawaiId dari sesi; parameter URL cuma memilih jenis (menu di sidebar).
   const rows = await rekamMilik(def.slug, sesi.pegawaiId);
 
   return (
     <>
-      <h1 className="mb-3 text-2xl font-semibold tracking-tight">Rekam Jejak Saya</h1>
-      <nav aria-label="Jenis rekam jejak" className="mb-3 flex gap-1 overflow-x-auto border-b">
-        {DAFTAR_JENIS.map((d) => (
-          <Link
-            key={d.slug}
-            href={`/rekam-jejak?tab=${d.slug}`}
-            aria-current={d.slug === def.slug ? "page" : undefined}
-            className={`flex min-h-11 shrink-0 items-center border-b-2 px-3 ${d.slug === def.slug ? "border-primary font-semibold text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-          >
-            {d.label}
-          </Link>
-        ))}
-      </nav>
+      <h1 className="mb-3 text-2xl font-semibold tracking-tight">{def.label}</h1>
       {def.slug === "pelatihan" && (
         <div className="mb-2 flex items-center justify-end gap-2">
           <span className="text-muted-foreground">Data Diterima milik Anda:</span>

@@ -73,8 +73,8 @@ test("kirim, tolak, perbaiki, terima", async ({ page }) => {
 
   // Terkunci bagi pegawai
   await masuk(page, "E2E-A", sandiPegawai);
-  await page.getByRole("link", { name: "Rekam Jejak Saya" }).click();
-  await page.getByRole("link", { name: "Pelatihan dan Sertifikasi" }).click();
+  await page.getByRole("link", { name: "Pelatihan dan Sertifikasi", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Pelatihan dan Sertifikasi", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(page.getByText("Hubungi Kepegawaian untuk perubahan")).toBeVisible();
   await expect(page.getByRole("button", { name: /^(Edit|Perbaiki|Hapus)$/ })).toHaveCount(0);
   expect((await page.request.get(tautanBukti)).status()).toBe(200);

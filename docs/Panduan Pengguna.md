@@ -8,7 +8,7 @@
 
 ## Untuk Pegawai
 
-**Menambah data.** Buka **Rekam Jejak Saya**, pilih tab (Pendidikan, Pelatihan dan Sertifikasi, Prestasi, Organisasi), klik **Tambah**.
+**Menambah data.** Di menu samping, bagian **Rekam jejak**, pilih Pendidikan, Pelatihan dan Sertifikasi, Prestasi, atau Organisasi, lalu klik **Tambah**.
 
 - **Simpan Draf**: belum dikirim, boleh belum ada bukti.
 - **Kirim untuk Validasi**: diperiksa Kepegawaian.
