@@ -56,6 +56,16 @@ export function itemSampai(periode: { selesai: Date }) {
 }
 
 /**
+ * Pegawai yang dinilai pada periode terbuka: aktif dan sudah mulai bekerja sebelum periode berakhir.
+ * Yang nilai kinerjanya sudah diisi tetap ikut, agar angka yang pernah diinput tidak pernah tersembunyi.
+ */
+export const wajibDinilai = (periode: { id: string; selesai: Date }) => ({
+  status: "AKTIF" as const,
+  dihapusPada: null,
+  OR: [{ mulaiKerja: { lte: periode.selesai } }, { kinerja: { some: { periodeId: periode.id } } }],
+});
+
+/**
  * Nilai satu atau banyak pegawai untuk satu periode. Hanya item DITERIMA s.d. akhir periode:
  * pelatihan menurut tanggal selesai (atau mulai); item bertahun saja menurut tahun akhir periode.
  */
@@ -66,7 +76,7 @@ export async function hitungPeriode(
   pegawaiId?: string,
 ) {
   const pegawai = await tx.pegawai.findMany({
-    where: { id: pegawaiId, status: "AKTIF", dihapusPada: null },
+    where: { id: pegawaiId, ...wajibDinilai(periode) },
     orderBy: { nama: "asc" },
     include: {
       unitKerja: true,
@@ -86,6 +96,13 @@ export async function hitungPeriode(
       jabatan: p.jabatan,
       unitKerja: p.unitKerja.nama,
       kinerja,
+      // Disimpan saat periode ditutup, agar rinciannya tetap sama walau rekam jejak berubah.
+      itemSnapshot: {
+        pendidikan: p.pendidikan.map(({ jenjang }) => ({ jenjang })),
+        pelatihan: p.pelatihan.map(({ kategori, level }) => ({ kategori, level })),
+        prestasi: p.prestasi.map(({ level, hasil }) => ({ level, hasil })),
+        organisasi: p.organisasi.map(({ peran }) => ({ peran })),
+      },
       nilaiPendidikan: dua(h.nPendidikan),
       nilaiPelatihan: dua(h.nPelatihan),
       nilaiSertifikasi: dua(h.nSertifikasi),

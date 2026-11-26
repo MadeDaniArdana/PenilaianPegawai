@@ -54,6 +54,8 @@
 
 **Hapus unit kerja.** Di **Konfigurasi > Unit Kerja**. Hanya unit yang tidak dipakai pegawai (termasuk riwayat penempatan) yang bisa dihapus.
 
+**Aturan periode.** Tanggal harus berada di tahun akademiknya dan tidak tumpang tindih dengan periode lain. Periode bisa dihapus selama belum ditutup dan belum berisi nilai kinerja. Yang dinilai hanya pegawai aktif yang sudah mulai bekerja sebelum periode berakhir. Setelah ditutup, daftar pegawai, nilai kinerja, dan rincian kompetensinya tetap seperti saat penutupan. Tutup Periode ada di menu Evaluasi.
+
 **Tanda tangan laporan.** Hanya ada di ekspor Rekam Jejak Pegawai, Kinerja, Evaluasi, Nilai Kompetensi, dan Rekap Nilai. Di **Konfigurasi > Tanda Tangan**, jabatan "Mengetahui" dan "Dibuat Oleh" bisa diubah; namanya otomatis diambil dari pegawai aktif yang jabatan dan unit kerjanya sesuai (kata pertama harus sama; "Kepala" = "Ka.", "Tata Usaha" = "BAAK"). Bila tidak ada atau lebih dari satu yang cocok, nama dikosongkan. Gambar tanda tangan diunggah di halaman yang sama (dengan persetujuan pemiliknya); tanpa gambar, ruangnya kosong untuk ditandatangani basah.
 
 Semua menu Rekam jejak dan Penilaian juga punya tombol **Ekspor PDF** dan **Ekspor Excel** yang mengikuti filter di halaman itu. Ekspor rekam jejak hanya memuat data Diterima.

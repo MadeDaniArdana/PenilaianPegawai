@@ -287,8 +287,12 @@ describe("impor Excel", () => {
 });
 
 describe("periode", () => {
-  const p = (tahunAkademik: string, semester: string) =>
-    periodeSchema.parse({ tahunAkademik, semester, mulai: "01/09/2026", selesai: "28/02/2027" });
+  // Tanggal mengikuti tahun dan semester agar tidak tumpang tindih.
+  const p = (tahunAkademik: string, semester: string) => {
+    const [awal, akhir] = tahunAkademik.split("/");
+    const [mulai, selesai] = semester === "GANJIL" ? [`01/09/${awal}`, `28/02/${akhir}`] : [`01/03/${akhir}`, `31/08/${akhir}`];
+    return periodeSchema.parse({ tahunAkademik, semester, mulai, selesai });
+  };
 
   it("hanya satu yang aktif dan periode tertutup terkunci", async () => {
     const x = await buatPeriode(p("2026/2027", "GANJIL"), admin);

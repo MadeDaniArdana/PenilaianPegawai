@@ -21,9 +21,9 @@ export default async function Kinerja({ searchParams }: { searchParams: Promise<
           <p className="mb-2 text-muted-foreground">
             {periode.ditutup
               ? "Periode sudah ditutup; nilai tidak dapat diubah."
-              : "Isi nilai 0-100 lalu simpan per baris. Nilai kinerja = rata-rata keduanya."}
+              : "Isi nilai 0-100 lalu simpan per baris. Nilai kinerja = rata-rata keduanya. Hanya pegawai yang sudah mulai bekerja sebelum periode berakhir."}
           </p>
-          <TabelKinerja key={periode.id} periodeId={periode.id} terkunci={periode.ditutup} rows={await daftarKinerja(periode.id)} />
+          <TabelKinerja key={periode.id} periodeId={periode.id} terkunci={periode.ditutup} rows={await daftarKinerja(periode)} />
         </>
       )}
     </>

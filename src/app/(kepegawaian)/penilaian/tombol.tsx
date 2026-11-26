@@ -13,11 +13,14 @@ export function TombolPenilaian({
   nama,
   jumlah,
   aktif,
+  belumBerakhir,
 }: {
   periodeId: string;
   nama: string;
   jumlah: number;
   aktif: boolean;
+  /** Tanggal selesai periode bila belum lewat. */
+  belumBerakhir?: string;
 }) {
   const router = useRouter();
   const [tanya, setTanya] = useState(false);
@@ -41,7 +44,7 @@ export function TombolPenilaian({
       {tanya && (
         <Konfirmasi
           judul="Tutup periode?"
-          pesan={`Menutup periode ${nama} akan mengunci nilai ${jumlah} pegawai dan tidak dapat dibatalkan. Lanjutkan?`}
+          pesan={`${belumBerakhir ? `PERHATIAN: periode ini baru berakhir ${belumBerakhir}. ` : ""}Menutup periode ${nama} akan mengunci nilai ${jumlah} pegawai dan tidak dapat dibatalkan. Lanjutkan?`}
           tombol="Tutup Periode"
           berbahaya
           tutup={() => setTanya(false)}

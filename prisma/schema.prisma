@@ -445,6 +445,7 @@ model HasilPenilaian {
   tingkatKinerja     TingkatKinerja
   kategoriTalenta    KategoriTalenta
   konfigurasiSnapshot Json // bobot, plafon, skor referensi yang dipakai
+  itemSnapshot       Json? // item yang dihitung; kosong untuk periode yang ditutup sebelum kolom ini ada
   dihitungPada       DateTime        @default(now())
 
   @@unique([pegawaiId, periodeId])

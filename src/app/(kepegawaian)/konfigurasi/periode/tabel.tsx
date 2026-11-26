@@ -8,7 +8,7 @@ import { Konfirmasi } from "@/components/konfirmasi";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { aktifkanPeriodeAction, simpanPeriodeAction } from "@/modules/periode/actions";
+import { aktifkanPeriodeAction, hapusPeriodeAction, simpanPeriodeAction } from "@/modules/periode/actions";
 import { LABEL_SEMESTER, periodeSchema, type PeriodeInput } from "@/modules/periode/schema";
 
 type Baris = {
@@ -36,6 +36,7 @@ export function TabelPeriode({ rows }: { rows: Baris[] }) {
   const router = useRouter();
   const [form, setForm] = useState<Baris | "baru" | null>(null);
   const [aktifkan, setAktifkan] = useState<Baris | null>(null);
+  const [hapus, setHapus] = useState<Baris | null>(null);
   const nama = (p: Baris) => `${p.tahunAkademik} ${LABEL_SEMESTER[p.semester]}`;
 
   return (
@@ -77,6 +78,11 @@ export function TabelPeriode({ rows }: { rows: Baris[] }) {
                       Aktifkan
                     </Button>
                   )}
+                  {!p.ditutup && (
+                    <Button variant="destructive" size="lg" onClick={() => setHapus(p)}>
+                      Hapus
+                    </Button>
+                  )}
                 </TableCell>
               </TableRow>
             ))}
@@ -99,6 +105,21 @@ export function TabelPeriode({ rows }: { rows: Baris[] }) {
           awal={form === "baru" ? { tahunAkademik: "", semester: "", mulai: "", selesai: "" } : { ...form, aktif: "", ditutup: "" }}
           simpan={(v) => simpanPeriodeAction(form === "baru" ? null : form.id, v as PeriodeInput)}
           tutup={() => setForm(null)}
+        />
+      )}
+      {hapus && (
+        <Konfirmasi
+          judul="Hapus periode?"
+          pesan={`${nama(hapus)} akan dihapus. Periode yang sudah berisi nilai kinerja tidak bisa dihapus.`}
+          tombol="Hapus"
+          berbahaya
+          tutup={() => setHapus(null)}
+          lanjut={async () => {
+            const r = await hapusPeriodeAction(hapus.id);
+            if (r.ok) toast.success("Periode dihapus.");
+            else toast.error(r.pesan);
+            router.refresh();
+          }}
         />
       )}
       {aktifkan && (

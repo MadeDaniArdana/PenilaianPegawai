@@ -16,7 +16,15 @@ export const periodeSchema = z
     mulai: tanggal("Tanggal mulai"),
     selesai: tanggal("Tanggal selesai"),
   })
-  .refine((v) => v.selesai >= v.mulai, { path: ["selesai"], message: "Tanggal selesai tidak boleh sebelum tanggal mulai." });
+  .refine((v) => v.selesai >= v.mulai, { path: ["selesai"], message: "Tanggal selesai tidak boleh sebelum tanggal mulai." })
+  .superRefine((v, ctx) => {
+    const tahun = v.tahunAkademik.split("/").map(Number);
+    for (const nama of ["mulai", "selesai"] as const) {
+      if (!tahun.includes(v[nama].getUTCFullYear())) {
+        ctx.addIssue({ code: "custom", path: [nama], message: `Tanggal harus di tahun ${tahun.join(" atau ")}.` });
+      }
+    }
+  });
 
 export type PeriodeInput = z.input<typeof periodeSchema>;
 export type PeriodeData = z.output<typeof periodeSchema>;

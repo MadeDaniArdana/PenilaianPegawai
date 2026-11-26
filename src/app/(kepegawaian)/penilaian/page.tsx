@@ -2,6 +2,7 @@ import { TombolEkspor } from "@/components/tombol-ekspor";
 import { PilihPeriode } from "@/components/pilih-periode";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/rbac";
+import { formatTanggal, hariIni } from "@/lib/tanggal";
 import { angka, LABEL_KINERJA, LABEL_POTENSI, LABEL_PREDIKAT } from "@/modules/penilaian/label";
 import { nilaiPeriode, pilihPeriode } from "@/modules/penilaian/queries";
 import { TombolPenilaian } from "./tombol";
@@ -19,7 +20,9 @@ export default async function Evaluasi({ searchParams }: { searchParams: Promise
         <h1 className="mr-auto text-2xl font-semibold tracking-tight">Evaluasi</h1>
         <TombolEkspor jenis="penilaian" query={`periode=${periode.id}`} />
         {!periode.ditutup && (
-          <TombolPenilaian periodeId={periode.id} nama={nama.replace(" (aktif)", "")} jumlah={rows.length} aktif={periode.aktif} />
+          <TombolPenilaian periodeId={periode.id} nama={nama.replace(" (aktif)", "")} jumlah={rows.length} aktif={periode.aktif}
+            belumBerakhir={periode.selesai > hariIni() ? formatTanggal(periode.selesai) : undefined}
+          />
         )}
       </div>
       <PilihPeriode action="/penilaian" pilihan={pilihan} nilai={periode.id} />

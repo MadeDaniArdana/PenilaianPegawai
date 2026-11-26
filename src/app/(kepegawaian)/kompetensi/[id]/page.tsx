@@ -6,9 +6,9 @@ import { PilihPeriode } from "@/components/pilih-periode";
 import { db } from "@/lib/db";
 import { jabatanLengkap } from "@/lib/jabatan";
 import { requireRole } from "@/lib/rbac";
-import { itemSampai, muatKonfigurasi } from "@/modules/penilaian/hitung";
+import { wajibDinilai } from "@/modules/penilaian/hitung";
 import { angka } from "@/modules/penilaian/label";
-import { pilihPeriode } from "@/modules/penilaian/queries";
+import { itemPeriode, pilihPeriode } from "@/modules/penilaian/queries";
 import { rincianKompetensi } from "@/modules/penilaian/rincian";
 
 function Tabel({
@@ -61,13 +61,17 @@ export default async function RincianKompetensi({
   if (!id.success) notFound();
   const { periode, pilihan } = await pilihPeriode((await searchParams).periode);
   if (!periode) notFound();
+  // Periode tertutup: hanya yang ikut dinilai (walau kini sudah resign), dengan jabatan saat itu.
+  const hasil = periode.ditutup
+    ? await db.hasilPenilaian.findUnique({ where: { pegawaiId_periodeId: { pegawaiId: id.data, periodeId: periode.id } } })
+    : null;
   const pegawai = await db.pegawai.findFirst({
-    where: { id: id.data, status: "AKTIF", dihapusPada: null },
-    include: { unitKerja: true, ...itemSampai(periode) },
+    where: periode.ditutup ? { id: hasil?.pegawaiId ?? "" } : { id: id.data, ...wajibDinilai(periode) },
+    include: { unitKerja: true },
   });
   if (!pegawai) notFound();
-  const cfg = await muatKonfigurasi(db);
-  const r = rincianKompetensi(pegawai, cfg);
+  const { items, cfg, salinanLengkap } = await itemPeriode(periode, [pegawai.id]);
+  const r = rincianKompetensi(items.get(pegawai.id)!, cfg);
 
   return (
     <>
@@ -76,13 +80,13 @@ export default async function RincianKompetensi({
       </Link>
       <h1 className="text-2xl font-semibold tracking-tight">{pegawai.nama}</h1>
       <p className="mb-3 text-muted-foreground">
-        {jabatanLengkap(pegawai.jabatan, pegawai.unitKerja.nama)}
+        {jabatanLengkap(hasil?.jabatan ?? pegawai.jabatan, hasil?.unitKerja ?? pegawai.unitKerja.nama)}
       </p>
       <PilihPeriode action={`/kompetensi/${pegawai.id}`} pilihan={pilihan} nilai={periode.id} />
-      {periode.ditutup && (
+      {!salinanLengkap && (
         <p className="mb-3 rounded-lg bg-yellow-50 p-3 text-yellow-900">
-          Periode ini sudah ditutup. Rincian di bawah memakai data dan konfigurasi saat ini, jadi bisa berbeda dari nilai
-          final yang tersimpan di menu Evaluasi.
+          Periode ini ditutup sebelum rincian ikut disimpan. Rincian di bawah memakai data rekam jejak saat ini, jadi bisa
+          berbeda dari nilai final di menu Evaluasi.
         </p>
       )}
       <p className="kartu mb-4 border-t-4 border-t-primary p-4">

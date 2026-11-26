@@ -4,14 +4,14 @@ import { db } from "@/lib/db";
 import { jabatanLengkap } from "@/lib/jabatan";
 import { tingkat } from "@/lib/scoring/engine";
 import { formatTanggal, hariIni } from "@/lib/tanggal";
-import { itemSampai, muatKonfigurasi } from "@/modules/penilaian/hitung";
+import { muatKonfigurasi } from "@/modules/penilaian/hitung";
 import { matriksKompetensi, type Matriks } from "@/modules/penilaian/matriks-kompetensi";
 import { rincianKompetensi } from "@/modules/penilaian/rincian";
 import { penandaLaporan, type Penanda } from "@/modules/ttd/service";
 import { wherePegawai } from "@/modules/pegawai/queries";
 import { angka, LABEL_KINERJA, LABEL_POTENSI, LABEL_PREDIKAT } from "@/modules/penilaian/label";
 import { peringkat } from "@/modules/penilaian/peringkat";
-import { daftarKinerja, nilaiPeriode, pilihPeriode, type BarisNilai } from "@/modules/penilaian/queries";
+import { daftarKinerja, itemPeriode, nilaiPeriode, pilihPeriode, type BarisNilai } from "@/modules/penilaian/queries";
 import { rekapNilai } from "@/modules/penilaian/rekap";
 import { filterSchema, LABEL_STATUS } from "@/modules/pegawai/schema";
 import { barisRekamJejak, KOLOM_REKAM_JEJAK } from "./rekam-jejak";
@@ -205,7 +205,7 @@ async function laporanNilai(jenis: JenisNilai, params: Record<string, string>): 
   ]);
 
   if (jenis === "kinerja") {
-    const rows = periode ? await daftarKinerja(periode.id) : [];
+    const rows = periode ? await daftarKinerja(periode) : [];
     return {
       judul: "Nilai Kinerja",
       filter: keterangan,
@@ -241,15 +241,7 @@ async function laporanNilai(jenis: JenisNilai, params: Record<string, string>): 
 
   // Susunan seperti lembar "NILAI KOMPETENSI"; per unit kerja, di dalamnya urutan nilai kompetensi.
   const urut = peringkat(semua, "kompetensi").sort((a, b) => a.unitKerja.localeCompare(b.unitKerja, "id"));
-  const items = periode
-    ? await db.pegawai.findMany({ where: { id: { in: urut.map((r) => r.pegawaiId) } }, include: itemSampai(periode) })
-    : [];
-  const itemMilik = new Map(items.map((p) => [p.id, p]));
-  // Periode tertutup memakai skor dan bobot saat ditutup.
-  const snapshot = periode?.ditutup
-    ? await db.hasilPenilaian.findFirst({ where: { periodeId: periode.id }, select: { konfigurasiSnapshot: true } })
-    : null;
-  const cfg = (snapshot?.konfigurasiSnapshot as Awaited<ReturnType<typeof muatKonfigurasi>> | undefined) ?? (await muatKonfigurasi(db));
+  const rinci = periode ? await itemPeriode(periode, urut.map((r) => r.pegawaiId)) : null;
   return {
     judul: "Rekap Nilai Kompetensi Tenaga Kependidikan",
     filter: keterangan,
@@ -257,7 +249,7 @@ async function laporanNilai(jenis: JenisNilai, params: Record<string, string>): 
     baris: [],
     matriks: matriksKompetensi(
       urut.map((r) => ({ nama: r.nama, jabatan: r.jabatan, unit: r.unitKerja })),
-      urut.map((r) => rincianKompetensi(itemMilik.get(r.pegawaiId)!, cfg)),
+      urut.map((r) => rincianKompetensi(rinci!.items.get(r.pegawaiId)!, rinci!.cfg)),
     ),
   };
 }

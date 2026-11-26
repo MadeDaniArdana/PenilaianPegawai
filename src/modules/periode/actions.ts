@@ -5,7 +5,7 @@ import { z } from "zod";
 import { jalankan } from "@/lib/hasil";
 import { requireRole } from "@/lib/rbac";
 import { periodeSchema, type PeriodeInput } from "./schema";
-import { aktifkanPeriode, buatPeriode, ubahPeriode } from "./service";
+import { aktifkanPeriode, buatPeriode, hapusPeriode, ubahPeriode } from "./service";
 
 async function ubahData(fn: (aktorId: string) => Promise<unknown>) {
   const sesi = await requireRole("KEPEGAWAIAN");
@@ -23,4 +23,8 @@ export async function simpanPeriodeAction(id: string | null, input: PeriodeInput
 
 export async function aktifkanPeriodeAction(id: string) {
   return ubahData((aktor) => aktifkanPeriode(z.uuid().parse(id), aktor));
+}
+
+export async function hapusPeriodeAction(id: string) {
+  return ubahData((aktor) => hapusPeriode(z.uuid().parse(id), aktor));
 }
