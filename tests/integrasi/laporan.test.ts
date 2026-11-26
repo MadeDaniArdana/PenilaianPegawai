@@ -93,10 +93,9 @@ describe("ekspor", () => {
     expect(ws.getCell("A2").text).toContain("Data Pegawai");
     expect(ws.getCell("A3").text).toBe("Filter: Jenis unit: UPT/Pusat");
     expect(ws.getCell("B4").text).toBe("NIK");
-    // 500 pegawai di baris 5-504, lalu dua baris kosong dan blok tanda tangan.
+    // 500 pegawai di baris 5-504; data pegawai tidak bertanda tangan.
     expect(ws.getCell("B504").value).toBeTruthy();
-    expect(ws.getCell("B505").value).toBeFalsy();
-    expect(ws.getCell("A507").value).toBe("Mengetahui,");
+    expect(ws.rowCount).toBe(504);
     expect(ws.views[0]).toMatchObject({ state: "frozen", ySplit: 4 });
     expect(ws.autoFilter).toBeTruthy();
   });
@@ -111,7 +110,7 @@ describe("ekspor", () => {
   });
 
   it("menu rekam jejak dan penilaian bisa diekspor PDF dan Excel, khusus Kepegawaian", async () => {
-    const jenis = ["pendidikan", "prestasi", "organisasi", "kinerja", "penilaian", "kompetensi", "rekap"];
+    const jenis = ["pendidikan", "prestasi", "organisasi", "kinerja", "penilaian", "kompetensi", "rekap", "rekam-jejak"];
     await masuk(admin);
     for (const j of jenis) {
       for (const format of ["pdf", "xlsx"]) {
@@ -123,6 +122,26 @@ describe("ekspor", () => {
     }
     await masuk(pegawaiUser);
     for (const j of jenis) await expect(minta(j, "format=xlsx")).rejects.toThrow("NOT_FOUND");
+  }, 120_000); // rekam jejak 1.000 pegawai uji berhalaman banyak
+
+  it("tanda tangan hanya di rekam jejak pegawai, kinerja, evaluasi, kompetensi, dan rekap", async () => {
+    for (const j of ["rekam-jejak", "kinerja", "penilaian", "kompetensi", "rekap"] as const) {
+      expect((await susunLaporan(j, {})).penanda, j).toHaveLength(2);
+    }
+    for (const j of ["pegawai", "pelatihan", "pendidikan", "prestasi", "organisasi"] as const) {
+      expect((await susunLaporan(j, {})).penanda, j).toHaveLength(0);
+    }
+  });
+
+  it("rekam jejak pegawai: satu baris per pegawai, daftar bernomor, hanya Diterima", async () => {
+    const { baris, kolom } = await susunLaporan("rekam-jejak", { q: "Pegawai 0000" });
+    expect(baris).toHaveLength(1);
+    expect(baris[0]).toHaveLength(kolom.length);
+    const isi = (grup: string, label: string) => baris[0][kolom.findIndex((c) => c.grup === grup && c.label === label)];
+    expect(isi("Pelatihan", "Nasional")).toBe("1. =HYPERLINK(1) (2026)");
+    expect(isi("Sertifikasi Profesi", "Skema")).toBe("1. Sertifikasi A (2026)");
+    expect(isi("Pelatihan", "Lokal")).toBe("-");
+    expect(baris[0].join()).not.toContain("Belum divalidasi");
   });
 
   it("teks yang mirip rumus tetap teks di Excel", async () => {

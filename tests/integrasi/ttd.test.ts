@@ -11,7 +11,7 @@ import { buatExcel } from "@/lib/export/excel";
 import { buatPdf } from "@/lib/export/pdf/kop";
 import { db } from "@/lib/db";
 import { susunLaporan } from "@/modules/laporan/service";
-import { penandaLaporan, simpanTtd } from "@/modules/ttd/service";
+import { penandaLaporan, simpanTtd, ubahJudul } from "@/modules/ttd/service";
 
 // PNG 1x1 yang sah.
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
@@ -44,17 +44,25 @@ beforeAll(async () => {
 });
 afterAll(() => rm(folder, { recursive: true, force: true }));
 
-it("nama mengikuti jabatan; gambar hanya milik pejabat saat ini dan hanya untuk Kepegawaian", async () => {
+it("nama mengikuti jabatan; gambar hanya milik pejabat saat ini", async () => {
   await expect(simpanTtd(kepala, Buffer.from("<svg/>"), admin)).rejects.toThrow("PNG atau JPG");
   await simpanTtd(kepala, png, admin);
-  expect((await penandaLaporan(true)).map((p) => [p.nama, !!p.gambar])).toEqual([["Ibu Kepala", true], [null, false]]);
-  expect((await penandaLaporan(false))[0].gambar).toBeUndefined();
+  expect((await penandaLaporan()).map((p) => [p.nama, !!p.gambar])).toEqual([["Ibu Kepala", true], [null, false]]);
   expect(await db.auditLog.count({ where: { aksi: "TTD_SIMPAN" } })).toBe(1);
 
   await db.pegawai.update({ where: { id: kepala }, data: { jabatan: "Staf" } });
   await db.pegawai.updateMany({ where: { nik: "S1" }, data: { jabatan: "Kepala Kepegawaian" } });
-  expect((await penandaLaporan(true))[0]).toMatchObject({ nama: "Pak Staf", gambar: undefined });
+  expect((await penandaLaporan())[0]).toMatchObject({ nama: "Pak Staf", gambar: undefined });
   await expect(simpanTtd(kepala, png, admin)).rejects.toThrow("bukan penanda tangan");
+});
+
+it("judul jabatan diubah: nama mengikuti judul baru, tercatat di audit", async () => {
+  await expect(ubahJudul("kepegawaian", "  ", admin)).rejects.toThrow("3 sampai 100");
+  await expect(ubahJudul("lain", "Rektor", admin)).rejects.toThrow("tidak dikenal");
+  await ubahJudul("baak", "Staf Kepegawaian", admin);
+  expect((await penandaLaporan())[1]).toMatchObject({ jabatan: "Staf Kepegawaian", nama: "Ibu Kepala" });
+  expect(await db.auditLog.count({ where: { aksi: "TTD_UBAH_JABATAN" } })).toBe(1);
+  await ubahJudul("baak", "Ka. BAAK FTIK", admin);
 });
 
 it("rekap: tahun dan semester digabung, tiap semester ada rata-rata, lalu tanda tangan", async () => {

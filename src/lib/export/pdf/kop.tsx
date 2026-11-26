@@ -132,7 +132,7 @@ export function buatPdf(l: Laporan): Promise<Buffer> {
 
   return renderToBuffer(
     <Document title={l.judul} author={k.universitas}>
-      <Page size="A4" orientation="landscape" style={s.halaman}>
+      <Page size={l.kertas ?? "A4"} orientation="landscape" style={s.halaman}>
         <View style={s.kop}>
           {gambarLogo ? <Image style={s.logo} src={{ data: gambarLogo, format: "png" }} /> : <View style={s.logo} />}
           <View style={s.tengah}>

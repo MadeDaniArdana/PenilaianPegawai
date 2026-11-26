@@ -1,44 +1,35 @@
-// Siapa penanda tangan laporan, ditentukan dari Jabatan di Data Pegawai. Murni, tanpa I/O.
-// Susunannya mengikuti blok tanda tangan pada spreadsheet lama.
-// ponytail: dua slot tetap; jadikan tabel konfigurasi bila unit lain punya blok tanda tangan sendiri.
-const FTIK = /\bftik\b/;
-const BAAK = /\bbaak\b/;
-// Ka. Tata Usaha FTIK = Ka. BAAK FTIK; kepala tata usaha fakultas lain bukan.
-const TATA_USAHA = /\b(tata ?usaha|tu)\b/;
-
+// Siapa penanda tangan laporan: pegawai yang Jabatan (+ unit kerja)-nya cocok dengan judul jabatan di
+// blok tanda tangan. Judulnya bisa diubah Kepegawaian; yang di sini hanya bawaan. Murni, tanpa I/O.
+// ponytail: dua slot tetap (seperti spreadsheet lama); tambah baris di SLOT bila perlu penanda ketiga.
 export const SLOT = [
-  {
-    kunci: "kepegawaian",
-    salam: "Mengetahui,",
-    jabatan: "Ka. Kepegawaian",
-    contoh: "Kepala Kepegawaian",
-    cocok: (t: string) => /\bkepegawaian\b/.test(t),
-    utamakan: null,
-  },
-  {
-    kunci: "baak",
-    salam: "Dibuat Oleh,",
-    jabatan: "Ka. BAAK FTIK",
-    contoh: "Ka. Tata Usaha (unit FTIK) atau Kepala BAAK",
-    cocok: (t: string) => BAAK.test(t) || (TATA_USAHA.test(t) && FTIK.test(t)),
-    utamakan: FTIK,
-  },
+  { kunci: "kepegawaian", salam: "Mengetahui,", jabatan: "Ka. Kepegawaian" },
+  { kunci: "baak", salam: "Dibuat Oleh,", jabatan: "Ka. BAAK FTIK" },
 ] as const;
 
 export type Calon = { id: string; nama: string; jabatan: string; unit: string };
 
-const rapikan = (p: Calon) => `${p.jabatan} ${p.unit}`.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ");
-const kepala = (jabatan: string) => /^\s*(kepala\b|ka\.|ka\s)/i.test(jabatan);
+/** "Kepala"/"Ka." disamakan, begitu pula "Tata Usaha"/"TU" dengan "BAAK" (jabatan yang sama di UTI). */
+const kata = (teks: string) =>
+  teks
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replace(/\bkepala\b/g, "ka")
+    .replace(/\b(tata ?usaha|tu)\b/g, "baak")
+    .trim()
+    .split(" ");
+
+/** Cocok bila kata pertamanya sama ("Wakil Ka. ..." bukan "Ka. ...") dan semua kata judul ada. */
+function cocok(judul: string, p: Calon) {
+  const [pertama, ...sisa] = kata(judul);
+  const milik = kata(`${p.jabatan} ${p.unit}`);
+  return !!pertama && milik[0] === pertama && sisa.every((k) => milik.includes(k));
+}
 
 /** `pejabat` hanya terisi bila tepat satu orang cocok; selain itu nama dikosongkan, tidak ditebak. */
-export function cariPejabat(pegawai: Calon[]) {
+export function cariPejabat(pegawai: Calon[], judul: Record<string, string> = {}) {
   return SLOT.map((slot) => {
-    let calon = pegawai.filter((p) => kepala(p.jabatan) && slot.cocok(rapikan(p)));
-    const utama = slot.utamakan;
-    if (utama) {
-      const lebihTepat = calon.filter((p) => utama.test(rapikan(p)));
-      if (lebihTepat.length) calon = lebihTepat;
-    }
-    return { ...slot, calon, pejabat: calon.length === 1 ? calon[0] : null };
+    const jabatan: string = judul[slot.kunci] ?? slot.jabatan;
+    const calon = pegawai.filter((p) => cocok(jabatan, p));
+    return { ...slot, jabatan, calon, pejabat: calon.length === 1 ? calon[0] : null };
   });
 }

@@ -21,6 +21,7 @@ const IKON: Record<string, typeof Home> = {
   "/data/prestasi": Trophy,
   "/data/organisasi": Building2,
   "/rekam-jejak": ClipboardList,
+  "/rekam-jejak-pegawai": ClipboardList,
   "/kinerja": Gauge,
   "/penilaian": Award,
   "/nilai-saya": Award,

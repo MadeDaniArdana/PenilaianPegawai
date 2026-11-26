@@ -12,6 +12,7 @@ import { peringkat } from "@/modules/penilaian/peringkat";
 import { daftarKinerja, nilaiPeriode, pilihPeriode, type BarisNilai } from "@/modules/penilaian/queries";
 import { rekapNilai } from "@/modules/penilaian/rekap";
 import { filterSchema, LABEL_STATUS } from "@/modules/pegawai/schema";
+import { barisRekamJejak, KOLOM_REKAM_JEJAK } from "./rekam-jejak";
 import { KATEGORI, pelatihan } from "@/modules/pelatihan/schema";
 import { LABEL_SEMESTER } from "@/modules/periode/schema";
 import { LABEL_JENIS } from "@/modules/unit-kerja/schema";
@@ -30,14 +31,19 @@ export type Laporan = {
   gabung?: number;
   /** Nomor baris rata-rata: label di kolom ke-2, nilai dan predikat di dua kolom terakhir. */
   ringkasan?: number[];
+  /** Tabel yang sangat lebar dicetak di A3. */
+  kertas?: "A3";
+  /** Kosong = laporan tanpa blok tanda tangan. */
   penanda: Penanda[];
 };
 
 export const JENIS_LAPORAN = [
   "pegawai", "pelatihan", "pendidikan", "prestasi", "organisasi",
-  "kinerja", "penilaian", "kompetensi", "rekap",
+  "kinerja", "penilaian", "kompetensi", "rekap", "rekam-jejak",
 ] as const;
 export type JenisLaporan = (typeof JENIS_LAPORAN)[number];
+
+const BERTANDA_TANGAN: JenisLaporan[] = ["rekam-jejak", "kompetensi", "kinerja", "rekap", "penilaian"];
 
 type Isi = Omit<Laporan, "tanggalCetak" | "penanda">;
 
@@ -247,6 +253,20 @@ async function laporanRekap(params: Record<string, string>): Promise<Isi> {
   };
 }
 
+async function laporanRekamJejak(params: Record<string, string>): Promise<Isi> {
+  const f = z.object({ q: opsional(z.string().trim().max(100)), unit: opsional(z.uuid()) }).parse(params);
+  return {
+    judul: "Rekam Jejak Tenaga Kependidikan",
+    filter: sebut([
+      ["Pencarian", f.q],
+      ["Unit kerja", await namaUnit(f.unit)],
+    ]),
+    kolom: KOLOM_REKAM_JEJAK,
+    baris: await barisRekamJejak(f),
+    kertas: "A3",
+  };
+}
+
 export async function susunLaporan(jenis: JenisLaporan, params: Record<string, string>, pegawaiId?: string): Promise<Laporan> {
   const isi =
     jenis === "pegawai"
@@ -257,7 +277,10 @@ export async function susunLaporan(jenis: JenisLaporan, params: Record<string, s
           ? await laporanRekam(jenis, params)
           : jenis === "rekap"
             ? await laporanRekap(params)
-            : await laporanNilai(jenis, params);
-  // pegawaiId terisi = unduhan oleh pegawai: tanpa gambar tanda tangan.
-  return { ...isi, tanggalCetak: formatTanggal(hariIni()), penanda: await penandaLaporan(!pegawaiId) };
+            : jenis === "rekam-jejak"
+              ? await laporanRekamJejak(params)
+              : await laporanNilai(jenis, params);
+  // pegawaiId terisi = unduhan oleh pegawai: tidak pernah memuat tanda tangan.
+  const penanda = !pegawaiId && BERTANDA_TANGAN.includes(jenis) ? await penandaLaporan() : [];
+  return { ...isi, tanggalCetak: formatTanggal(hariIni()), penanda };
 }

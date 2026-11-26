@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { requireRole } from "@/lib/rbac";
 import { bacaTtd, slotPejabat } from "@/modules/ttd/service";
-import { FormulirTtd } from "./formulir";
+import { FormulirJabatan, FormulirTtd } from "./formulir";
 
 export default async function TandaTangan() {
   await requireRole("KEPEGAWAIAN");
@@ -14,19 +14,21 @@ export default async function TandaTangan() {
     <>
       <h1 className="text-2xl font-semibold tracking-tight">Tanda Tangan</h1>
       <p className="mb-4 max-w-3xl text-muted-foreground">
-        Dipakai pada semua ekspor PDF dan Excel. Nama diambil otomatis dari kolom Jabatan di{" "}
+        Dipakai pada ekspor Rekam Jejak Pegawai, Kinerja, Evaluasi, Nilai Kompetensi, dan Rekap Nilai. Nama diambil
+        otomatis dari pegawai aktif yang jabatan dan unit kerjanya di{" "}
         <Link href="/pegawai" className="text-primary underline">
           Data Pegawai
-        </Link>
-        . Unggah gambar hanya dengan persetujuan pemiliknya: berkas ekspor akan tampak sudah ditandatangani.
+        </Link>{" "}
+        sesuai dengan jabatan di bawah ini. Unggah gambar hanya dengan persetujuan pemiliknya: berkas ekspor akan tampak sudah ditandatangani.
       </p>
       <div className="grid max-w-3xl gap-4 sm:grid-cols-2">
         {slot.map((s) => (
           <section key={s.kunci} className="kartu grid content-start gap-3 p-5">
             <div>
               <p className="text-muted-foreground">{s.salam}</p>
-              <h2 className="font-semibold">{s.jabatan}</h2>
+              <h2 className="sr-only">{s.jabatan}</h2>
             </div>
+            <FormulirJabatan kunci={s.kunci} jabatan={s.jabatan} salam={s.salam} />
             {s.pejabat ? (
               <>
                 {s.gambar ? (
@@ -41,13 +43,13 @@ export default async function TandaTangan() {
                   </p>
                 )}
                 <p className="font-medium">{s.pejabat.nama}</p>
-                <FormulirTtd pegawaiId={s.pejabat.id} nama={s.pejabat.nama} ada={!!s.gambar} />
+                <FormulirTtd key={s.pejabat.id} pegawaiId={s.pejabat.id} nama={s.pejabat.nama} ada={!!s.gambar} />
               </>
             ) : (
               <p role="status" className="rounded-lg bg-yellow-50 p-3 text-yellow-900">
                 {s.calon.length
                   ? `Ada ${s.calon.length} pegawai yang cocok (${s.calon.map((c) => c.nama).join(", ")}). Pastikan hanya satu.`
-                  : `Belum ada pegawai aktif yang cocok. Isi jabatannya di Data Pegawai, misalnya ${s.contoh}.`}{" "}
+                  : `Belum ada pegawai aktif yang cocok dengan "${s.jabatan}". Sesuaikan jabatan di atas atau di Data Pegawai.`}{" "}
                 Di ekspor, nama dikosongkan.
               </p>
             )}

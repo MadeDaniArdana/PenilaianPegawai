@@ -4,7 +4,39 @@ import { useRef, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { hapusTtdAction, simpanTtdAction } from "@/modules/ttd/actions";
+import { hapusTtdAction, simpanTtdAction, ubahJudulAction } from "@/modules/ttd/actions";
+
+export function FormulirJabatan({ kunci, jabatan, salam }: { kunci: string; jabatan: string; salam: string }) {
+  const [proses, mulai] = useTransition();
+  return (
+    <form
+      className="flex gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        mulai(async () => {
+          const hasil = await ubahJudulAction(kunci, data);
+          if (hasil.ok) toast.success("Jabatan disimpan.");
+          else toast.error(hasil.pesan);
+        });
+      }}
+    >
+      <Input
+        key={jabatan}
+        name="jabatan"
+        defaultValue={jabatan}
+        aria-label={`Jabatan "${salam.replace(",", "")}"`}
+        required
+        minLength={3}
+        maxLength={100}
+        className="h-11 font-semibold sm:h-9"
+      />
+      <Button size="lg" variant="outline" disabled={proses}>
+        Simpan jabatan
+      </Button>
+    </form>
+  );
+}
 
 export function FormulirTtd({ pegawaiId, nama, ada }: { pegawaiId: string; nama: string; ada: boolean }) {
   const [proses, mulai] = useTransition();

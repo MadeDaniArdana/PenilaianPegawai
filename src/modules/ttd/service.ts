@@ -6,7 +6,7 @@ import { catatAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { GalatBisnis } from "@/lib/hasil";
 import { kenaliTipe } from "@/lib/tipe-berkas";
-import { cariPejabat } from "./pejabat";
+import { cariPejabat, SLOT } from "./pejabat";
 
 export const MAKS_BYTE_TTD = 1024 * 1024;
 
@@ -32,17 +32,42 @@ export async function slotPejabat() {
     select: { id: true, nama: true, jabatan: true, unitKerja: { select: { nama: true } } },
     orderBy: { nama: "asc" },
   });
-  return cariPejabat(pegawai.map((p) => ({ id: p.id, nama: p.nama, jabatan: p.jabatan, unit: p.unitKerja.nama })));
+  const judul = Object.fromEntries((await db.penandaTangan.findMany()).map((j) => [j.kunci, j.jabatan]));
+  return cariPejabat(
+    pegawai.map((p) => ({ id: p.id, nama: p.nama, jabatan: p.jabatan, unit: p.unitKerja.nama })),
+    judul,
+  );
 }
 
-/** `denganGambar` hanya untuk unduhan Kepegawaian; unduhan pegawai cukup nama, tanpa tanda tangan. */
-export async function penandaLaporan(denganGambar: boolean): Promise<Penanda[]> {
+export async function ubahJudul(kunci: string, jabatan: string, aktorId: string) {
+  const slot = SLOT.find((s) => s.kunci === kunci);
+  if (!slot) throw new GalatBisnis("Posisi tanda tangan tidak dikenal.");
+  const rapi = jabatan.trim().replace(/\s+/g, " ");
+  if (rapi.length < 3 || rapi.length > 100 || !/\p{L}/u.test(rapi)) {
+    throw new GalatBisnis("Jabatan harus 3 sampai 100 karakter.");
+  }
+  await db.$transaction(async (tx) => {
+    const lama = await tx.penandaTangan.findUnique({ where: { kunci } });
+    await tx.penandaTangan.upsert({ where: { kunci }, create: { kunci, jabatan: rapi }, update: { jabatan: rapi } });
+    await catatAudit(tx, {
+      aktorId,
+      aksi: "TTD_UBAH_JABATAN",
+      entitas: "penanda_tangan",
+      entitasId: kunci,
+      sebelum: { jabatan: lama?.jabatan ?? slot.jabatan },
+      sesudah: { jabatan: rapi },
+    });
+  });
+}
+
+/** Hanya untuk unduhan Kepegawaian. */
+export async function penandaLaporan(): Promise<Penanda[]> {
   return Promise.all(
     (await slotPejabat()).map(async (s) => ({
       salam: s.salam,
       jabatan: s.jabatan,
       nama: s.pejabat?.nama ?? null,
-      gambar: (denganGambar && s.pejabat && (await bacaTtd(s.pejabat.id))) || undefined,
+      gambar: (s.pejabat && (await bacaTtd(s.pejabat.id))) || undefined,
     })),
   );
 }

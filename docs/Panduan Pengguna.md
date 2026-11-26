@@ -44,6 +44,8 @@
 3. **Evaluasi > Tutup Periode**. Ditolak bila masih ada pegawai aktif tanpa nilai kinerja. **Penutupan tidak dapat dibatalkan.**
 4. **Rekap Nilai**: tabel semua periode seperti lembar REKAP_NILAI, bisa disaring dan diunduh. Laporan data pegawai dan pelatihan diunduh dari menu **Data Pegawai** dan **Data Pelatihan**.
 
-**Tanda tangan laporan.** Nama diambil dari Jabatan di Data Pegawai: "Mengetahui" untuk kepala yang jabatannya memuat *Kepegawaian*, "Dibuat Oleh" untuk kepala yang memuat *BAAK* (FTIK didahulukan) atau *Tata Usaha* FTIK, yang dianggap jabatan yang sama. Bila pejabat berganti, cukup ubah jabatannya, lalu unggah gambar tanda tangan pejabat baru di **Tanda Tangan** (dengan persetujuannya). Tanpa gambar, ruangnya kosong untuk ditandatangani basah.
+**Rekam Jejak Pegawai.** Menu **Rekam jejak > Rekam Jejak Pegawai** merangkum pendidikan, pelatihan, sertifikasi, prestasi, dan organisasi seluruh pegawai aktif (hanya data Diterima), bisa difilter per nama atau unit kerja dan diekspor (kertas A3).
+
+**Tanda tangan laporan.** Hanya ada di ekspor Rekam Jejak Pegawai, Kinerja, Evaluasi, Nilai Kompetensi, dan Rekap Nilai. Di **Konfigurasi > Tanda Tangan**, jabatan "Mengetahui" dan "Dibuat Oleh" bisa diubah; namanya otomatis diambil dari pegawai aktif yang jabatan dan unit kerjanya sesuai (kata pertama harus sama; "Kepala" = "Ka.", "Tata Usaha" = "BAAK"). Bila tidak ada atau lebih dari satu yang cocok, nama dikosongkan. Gambar tanda tangan diunggah di halaman yang sama (dengan persetujuan pemiliknya); tanpa gambar, ruangnya kosong untuk ditandatangani basah.
 
 Semua menu Rekam jejak dan Penilaian juga punya tombol **Ekspor PDF** dan **Ekspor Excel** yang mengikuti filter di halaman itu. Ekspor rekam jejak hanya memuat data Diterima.

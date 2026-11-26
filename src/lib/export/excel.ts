@@ -21,7 +21,7 @@ export async function buatExcel(l: Laporan): Promise<Buffer> {
   const ws = wb.addWorksheet("Laporan", {
     views: [{ state: "frozen", ySplit: barisHeader }],
     pageSetup: {
-      paperSize: 9, // A4
+      paperSize: (l.kertas === "A3" ? 8 : 9) as ExcelJS.PaperSize, // A3 : A4
       orientation: "landscape",
       fitToPage: true,
       fitToWidth: 1,
@@ -97,7 +97,7 @@ export async function buatExcel(l: Laporan): Promise<Buffer> {
     ws.autoFilter = { from: { row: barisHeader, column: 1 }, to: { row: barisHeader + l.baris.length, column: n } };
   }
   l.kolom.forEach((c, i) => {
-    const terpanjang = Math.max(c.label.length, ...l.baris.filter((_, j) => !ringkasan.has(j)).map((b) => b[i].length));
+    const terpanjang = Math.max(c.label.length, ...l.baris.filter((_, j) => !ringkasan.has(j)).flatMap((b) => b[i].split("\n").map((t) => t.length)));
     ws.getColumn(i + 1).width = Math.min(45, Math.max(8, terpanjang + 3));
   });
 

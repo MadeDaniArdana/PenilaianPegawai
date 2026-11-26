@@ -484,6 +484,14 @@ model RencanaPengembangan {
 
 // ---------- PENDUKUNG ----------
 
+// Judul jabatan pada blok tanda tangan laporan; baris hanya ada bila diubah dari bawaan.
+model PenandaTangan {
+  kunci   String @id
+  jabatan String
+
+  @@map("penanda_tangan")
+}
+
 model Notifikasi {
   id         String   @id @default(uuid())
   penerimaId String
