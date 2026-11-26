@@ -9,6 +9,8 @@ export type IsianRekam = {
   tipe: "teks" | "pilih" | "tanggal" | "angka";
   opsi?: Record<string, string>;
   opsional?: boolean;
+  /** Bila diisi, Pegawai hanya boleh memilih opsi ini; Kepegawaian tetap bisa semuanya. */
+  opsiPegawai?: string[];
 };
 
 export type DefJenis = {

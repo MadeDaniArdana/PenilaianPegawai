@@ -256,3 +256,12 @@ describe("berkas, peserta banyak, dan pendidikan", () => {
     expect(pesan(await simpanRekamAction("organisasi", null, form({ ...o, tahun: "2999" }, "simpan")))).toContain("Periksa");
   });
 });
+
+it("jenjang: pegawai hanya SMA, D-3, S-1, S-2, S-3; Kepegawaian tetap bisa D-4", async () => {
+  const nilai = { jenjang: "D4", jurusan: "Akuntansi", institusi: "Kampus", tahunLulus: "2015" };
+  await sebagai("a");
+  expect(pesan(await simpanRekamAction("pendidikan", null, form(nilai, "simpan")))).toContain("tidak tersedia");
+  expect(pesan(await simpanRekamAction("pendidikan", null, form({ ...nilai, jenjang: "D3" }, "simpan")))).toBe("OK");
+  await sebagaiAdmin();
+  expect(pesan(await simpanRekamAction("pendidikan", null, form(nilai, "simpan", undefined, [peg.a])))).toBe("OK");
+});

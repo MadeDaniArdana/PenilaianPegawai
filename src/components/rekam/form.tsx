@@ -146,11 +146,13 @@ export function FormRekam({ def, baris, admin, peserta = [], namaSendiri, tutup 
                 {f.tipe === "pilih" ? (
                   <select className={selectClass} {...props}>
                     <option value="">Pilih...</option>
-                    {Object.entries(f.opsi!).map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
+                    {Object.entries(f.opsi!)
+                      .filter(([value]) => admin || !f.opsiPegawai || f.opsiPegawai.includes(value))
+                      .map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
                   </select>
                 ) : (
                   <Input

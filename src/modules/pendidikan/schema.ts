@@ -10,7 +10,7 @@ export const pendidikan: DefJenis = {
   label: "Pendidikan",
   buktiWajib: false, // ijazah opsional di MVP (FR-15)
   isian: [
-    { name: "jenjang", label: "Jenjang", tipe: "pilih", opsi: JENJANG },
+    { name: "jenjang", label: "Jenjang", tipe: "pilih", opsi: JENJANG, opsiPegawai: ["SMA", "D3", "S1", "S2", "S3"] },
     { name: "jurusan", label: "Jurusan", tipe: "teks" },
     { name: "institusi", label: "Asal sekolah atau perguruan tinggi", tipe: "teks" },
     { name: "tahunLulus", label: "Tahun lulus", tipe: "angka" },

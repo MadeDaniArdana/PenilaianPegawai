@@ -99,6 +99,13 @@ export async function simpanRekam(aktor: Aktor, p: Permintaan): Promise<{ ids: s
   const def = defJenis(p.slug);
   if (p.aksi === "terima" && !admin(aktor)) throw new GalatBisnis("Hanya Kepegawaian yang dapat menerima.");
   const data = def.schema.parse(p.nilai);
+  // Pilihan yang disembunyikan dari Pegawai juga ditolak di server.
+  for (const f of admin(aktor) ? [] : def.isian) {
+    if (f.opsiPegawai && !f.opsiPegawai.includes(String(data[f.name]))) {
+      const pesan = `${f.label} tersebut tidak tersedia. Hubungi Kepegawaian.`;
+      throw new GalatBisnis(pesan, { [f.name]: pesan });
+    }
+  }
   const berkas = p.berkas && p.berkas.size > 0 ? await periksaBerkas(p.berkas) : null;
 
   // Daftar target: satu item yang diubah, atau satu item baru per peserta.
