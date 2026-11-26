@@ -56,4 +56,7 @@ it("rincian kompetensi menjumlah per level dan nilainya sama dengan mesin penila
   ]);
   // Baris terakhir = pendidikan x bobot + kompetensi x bobot, sama dengan mesin penilaian.
   expect(m.akhir[0]).toBeCloseTo(12 + (r.kompetensi * 45) / 100, 6);
+  // Baris "NILAI (60%)" seperti di lembar.
+  expect(m.persenAkhir).toBe(60);
+  expect(m.akhirPersen[0]).toBeCloseTo(m.akhir[0] * 0.6, 6);
 });

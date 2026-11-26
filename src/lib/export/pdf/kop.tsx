@@ -138,6 +138,12 @@ function pdfMatriks(l: Laporan, m: NonNullable<Laporan["matriks"]>, kepala: Reac
                     <Sel key={i} w={ORANG} warna={SIDEBAR} tebal>{bulat(n)}</Sel>
                   ))}
                 </View>
+                <View style={[s.mBaris, s.tabel, { height: 15 }]}>
+                  <Sel w={KIRI} warna={WARNA.sedang} tebal>NILAI ({m.persenAkhir}%)</Sel>
+                  {potong(m.akhirPersen).map((n, i) => (
+                    <Sel key={i} w={ORANG} warna={WARNA.sedang} tebal>{bulat(n)}</Sel>
+                  ))}
+                </View>
               </View>
             )}
             {h === halaman - 1 && tanda}

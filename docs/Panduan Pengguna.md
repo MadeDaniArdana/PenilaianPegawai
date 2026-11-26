@@ -48,7 +48,7 @@
 
 **Isi yang sama digabung.** Pada ekspor Data Pelatihan, satu pelatihan ditulis sekali dengan daftar pesertanya; pada ekspor Pendidikan, Prestasi, dan Organisasi, nama dan jabatan satu orang ditulis sekali.
 
-**Ekspor Nilai Kompetensi** disusun seperti lembar "NILAI KOMPETENSI": variabel dan level ke bawah, pegawai ke samping (Jumlah dan Nilai), dengan JUMLAH, TOTAL NILAI per variabel, dan NILAI TENAGA KEPENDIDIKAN di baris terakhir. PDF memakai A3, sepuluh pegawai per halaman.
+**Ekspor Nilai Kompetensi** disusun seperti lembar "NILAI KOMPETENSI": variabel dan level ke bawah, pegawai ke samping (Jumlah dan Nilai), dengan JUMLAH, TOTAL NILAI per variabel, NILAI TENAGA KEPENDIDIKAN, dan di baris terakhir NILAI (60%) = nilai tersebut x 60% (bobot pendidikan + kompetensi), seperti di lembar. PDF memakai A3, sepuluh pegawai per halaman.
 
 **Per unit kerja.** Semua ekspor dikelompokkan per unit kerja dan nomornya mulai dari 1 di tiap unit. Rekap Nilai memberi rata-rata tiap unit, lalu rata-rata seluruh unit di bagian akhir.
 

@@ -15,6 +15,9 @@ export type Matriks = {
   }[];
   /** Jumlah semua total per pegawai (pendidikan + kompetensi, sudah dikali bobot). */
   akhir: number[];
+  /** Baris "NILAI (60%)" pada lembar: `akhir` x persen ini (bobot pendidikan + kompetensi). */
+  persenAkhir: number;
+  akhirPersen: number[];
 };
 
 export function matriksKompetensi(
@@ -41,5 +44,8 @@ export function matriksKompetensi(
       total: jumlah.map((j) => (j.nilai * contoh.bobot) / 100),
     };
   });
-  return { orang, kelompok, akhir: orang.map((_, i) => kelompok.reduce((a, k) => a + k.total[i], 0)) };
+  const akhir = orang.map((_, i) => kelompok.reduce((a, k) => a + k.total[i], 0));
+  // Pendidikan + empat variabel kompetensi; dengan bobot bawaan 15 + 45 = 60.
+  const persenAkhir = rincian.length ? rincian[0].pendidikan.bobot + rincian[0].kelompok.reduce((a, k) => a + k.bobot, 0) : 0;
+  return { orang, kelompok, akhir, persenAkhir, akhirPersen: akhir.map((n) => (n * persenAkhir) / 100) };
 }

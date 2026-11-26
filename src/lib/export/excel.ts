@@ -129,6 +129,9 @@ async function excelMatriks(l: Laporan, m: NonNullable<Laporan["matriks"]>): Pro
   if (m.orang.length) {
     gabung(r, 1, r, 3, "NILAI TENAGA KEPENDIDIKAN", { warna: SIDEBAR, tebal: true });
     m.akhir.forEach((n, i) => gabung(r, 4 + i * 2, r, 5 + i * 2, Math.round(n * 100) / 100, { warna: SIDEBAR, tebal: true, angka: true }));
+    r++;
+    gabung(r, 1, r, 3, `NILAI (${m.persenAkhir}%)`, { warna: SEDANG, tebal: true });
+    m.akhirPersen.forEach((n, i) => gabung(r, 4 + i * 2, r, 5 + i * 2, Math.round(n * 100) / 100, { warna: SEDANG, tebal: true, angka: true }));
   } else {
     tulis(r, 1, "Tidak ada data untuk filter ini.", { kiri: true });
   }
