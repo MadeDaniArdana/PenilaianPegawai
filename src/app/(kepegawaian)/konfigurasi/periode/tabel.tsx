@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { aktifkanPeriodeAction, hapusPeriodeAction, simpanPeriodeAction } from "@/modules/periode/actions";
-import { LABEL_SEMESTER, periodeSchema, type PeriodeInput } from "@/modules/periode/schema";
+import { LABEL_SEMESTER, SEMESTER_FORM, periodeSchema, type PeriodeInput } from "@/modules/periode/schema";
 
 type Baris = {
   id: string;
@@ -26,10 +26,10 @@ const ISIAN: Isian[] = [
   {
     name: "semester",
     label: "Semester",
-    options: Object.entries(LABEL_SEMESTER).map(([value, label]) => ({ value, label })),
+    options: Object.entries(SEMESTER_FORM).map(([value, label]) => ({ value, label })),
   },
-  { name: "mulai", label: "Tanggal mulai", placeholder: "dd/mm/yyyy" },
-  { name: "selesai", label: "Tanggal selesai", placeholder: "dd/mm/yyyy" },
+  { name: "mulai", label: "Tanggal mulai", tanggal: true },
+  { name: "selesai", label: "Tanggal selesai", tanggal: true },
 ];
 
 export function TabelPeriode({ rows }: { rows: Baris[] }) {
@@ -68,17 +68,18 @@ export function TabelPeriode({ rows }: { rows: Baris[] }) {
                   </Badge>
                 </TableCell>
                 <TableCell className="flex gap-1">
-                  {!p.ditutup && (
+                  {p.semester === "GANJIL_GENAP" && <span className="text-muted-foreground">Otomatis: rata-rata Ganjil dan Genap</span>}
+                  {!p.ditutup && p.semester !== "GANJIL_GENAP" && (
                     <Button variant="outline" size="lg" onClick={() => setForm(p)}>
                       Edit
                     </Button>
                   )}
-                  {!p.ditutup && !p.aktif && (
+                  {!p.ditutup && !p.aktif && p.semester !== "GANJIL_GENAP" && (
                     <Button variant="outline" size="lg" onClick={() => setAktifkan(p)}>
                       Aktifkan
                     </Button>
                   )}
-                  {!p.ditutup && (
+                  {!p.ditutup && p.semester !== "GANJIL_GENAP" && (
                     <Button variant="destructive" size="lg" onClick={() => setHapus(p)}>
                       Hapus
                     </Button>

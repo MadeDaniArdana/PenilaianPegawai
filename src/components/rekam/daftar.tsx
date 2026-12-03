@@ -10,7 +10,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { hapusRekamAction } from "@/modules/validasi/actions";
 import { defJenis } from "@/modules/validasi/jenis";
+import { slotBukti } from "@/modules/validasi/tipe";
 import type { BarisRekam } from "@/modules/validasi/queries";
+import { MenuAksi } from "@/components/menu-aksi";
 import { DetailRekam, StatusValidasiBadge, tampil } from "./detail";
 import { FormRekam, type Peserta } from "./form";
 
@@ -39,7 +41,7 @@ export function DaftarRekam({ slug, rows, admin, peserta, namaSendiri, bukaTamba
         </Button>
       </div>
       <div className="kartu overflow-hidden">
-        <Table>
+        <Table halaman={!admin}>
           <TableHeader>
             <TableRow>
               {admin && <TableHead className="sticky left-0 z-10">Peserta</TableHead>}
@@ -67,35 +69,35 @@ export function DaftarRekam({ slug, rows, admin, peserta, namaSendiri, bukaTamba
                   </TableCell>
                 ))}
                 <TableCell>
-                  {b.berkas ? (
-                    <a className="underline" href={`/api/berkas/${b.berkas.id}`}>
-                      Unduh
-                    </a>
-                  ) : (
-                    "-"
-                  )}
+                  {slotBukti(def).map((s) => {
+                    const f = b[s.field];
+                    return f ? (
+                      <a key={s.field} className="block underline" href={`/api/berkas/${f.id}`}>
+                        {def.bukti ? s.label : "Unduh"}
+                      </a>
+                    ) : def.bukti ? (
+                      <span key={s.field} className="block text-muted-foreground">{s.label}: -</span>
+                    ) : (
+                      "-"
+                    );
+                  })}
                 </TableCell>
                 <TableCell className="sticky right-0 border-l bg-card max-md:static">
                   <div className="flex items-center gap-1">
-                    <Button variant="ghost" size="icon-lg" aria-label="Lihat" title="Lihat" onClick={() => setDialog({ jenis: "lihat", baris: b })}>
-                      <Eye aria-hidden />
-                    </Button>
-                    {(admin || b.status !== "DITERIMA") &&
-                      (!admin && b.status === "DITOLAK" ? (
-                        // Tetap berteks: ini aksi yang ditunggu dari pegawai
-                        <Button size="lg" onClick={() => setDialog({ jenis: "edit", baris: b })}>
-                          Perbaiki
-                        </Button>
-                      ) : (
-                        <Button variant="outline" size="icon-lg" aria-label="Edit" title="Edit" onClick={() => setDialog({ jenis: "edit", baris: b })}>
-                          <Pencil aria-hidden />
-                        </Button>
-                      ))}
-                    {(admin || b.status === "DRAF") && (
-                      <Button variant="destructive" size="icon-lg" aria-label="Hapus" title="Hapus" onClick={() => setDialog({ jenis: "hapus", baris: b })}>
-                        <Trash2 aria-hidden />
+                    {!admin && b.status === "DITOLAK" && (
+                      // Tetap berteks: ini aksi yang ditunggu dari pegawai
+                      <Button size="lg" onClick={() => setDialog({ jenis: "edit", baris: b })}>
+                        Perbaiki
                       </Button>
                     )}
+                    <MenuAksi
+                      label={`Aksi untuk ${b.pegawai}`}
+                      item={[
+                        { label: "Lihat", ikon: <Eye aria-hidden className="size-4" />, onPilih: () => setDialog({ jenis: "lihat", baris: b }) },
+                        ...(admin || b.status !== "DITERIMA" ? [{ label: "Edit", ikon: <Pencil aria-hidden className="size-4" />, onPilih: () => setDialog({ jenis: "edit", baris: b }) }] : []),
+                        ...(admin || b.status === "DRAF" ? [{ label: "Hapus", ikon: <Trash2 aria-hidden className="size-4" />, onPilih: () => setDialog({ jenis: "hapus", baris: b }), berbahaya: true, pemisah: true }] : []),
+                      ]}
+                    />
                     {!admin && b.status === "DITERIMA" && (
                       <span className="max-w-48 text-xs whitespace-normal text-muted-foreground">
                         Hubungi Kepegawaian untuk perubahan
@@ -143,7 +145,7 @@ export function DaftarRekam({ slug, rows, admin, peserta, namaSendiri, bukaTamba
         <Konfirmasi
           judul="Hapus data?"
           pesan={`"${def.judul(dialog.baris.nilai)}" milik ${dialog.baris.pegawai} akan dihapus.${
-            dialog.baris.status === "DITERIMA" ? " Data ini sudah Diterima, jadi nilai pegawai ikut berubah." : ""
+            dialog.baris.status === "DITERIMA" ? " Data ini sudah Diverifikasi, jadi nilai pegawai ikut berubah." : ""
           }`}
           tombol="Hapus"
           berbahaya

@@ -65,6 +65,8 @@ const isian = (n: number, ubah: Record<string, string> = {}) =>
   unitKerjaId: unit,
   mulaiKerja: "01/02/2020",
   email: `p${n}@uti.test`,
+  telepon: "",
+  keterangan: "TETAP",
   status: "AKTIF",
   ...ubah,
   }) as PegawaiInput;
@@ -171,10 +173,10 @@ describe("otorisasi", () => {
 
 describe("pengenal login", () => {
   it("pegawai memakai NIK (email boleh kosong), Kepegawaian memakai email", async () => {
-    await tambahPegawai(data(600, { email: "" }), admin);
-    await tambahPegawai(data(601, { email: "" }), admin); // dua email kosong tidak dianggap ganda
+    expect(() => data(600, { email: "" })).toThrow(); // email wajib
+    await tambahPegawai(data(600), admin);
     const akun = await cariAkun(" NIK600 ");
-    expect(akun).toMatchObject({ email: null, peran: "PEGAWAI" });
+    expect(akun).toMatchObject({ email: "p600@uti.test", peran: "PEGAWAI" });
     expect((await cariAkun("KP@uti.test"))?.peran).toBe("KEPEGAWAIAN");
     await tambahPegawai(data(602, { email: "p602@uti.test" }), admin);
     expect(await cariAkun("p602@uti.test")).toBeNull(); // email pegawai bukan pengenal login
@@ -205,7 +207,7 @@ describe("impor Excel", () => {
   const baris = (n: number, ubah: Partial<Record<(typeof KOLOM_IMPOR)[number], string>> = {}) => {
     const isi = {
       NIK: `IMP${n}`, NITK: "", Nama: `Impor ${n}`, Jabatan: "Staf", "Unit Kerja": "ftik",
-      "Mulai Kerja": "10/10/2019", Email: `imp${n}@uti.test`, Status: "", ...ubah,
+      "Mulai Kerja": "10/10/2019", Email: `imp${n}@uti.test`, "No Telp": "", Keterangan: "Tetap", Status: "", ...ubah,
     };
     return KOLOM_IMPOR.map((k) => isi[k]);
   };

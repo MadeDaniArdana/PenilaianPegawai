@@ -20,14 +20,21 @@ export type DefJenis = {
   isian: IsianRekam[];
   schema: z.ZodType<Record<string, unknown>>;
   buktiWajib: boolean;
+  /** Daftar berkas bukti; bila kosong hanya satu "Bukti". Pendidikan: ijazah + transkrip. */
+  bukti?: { field: "berkas" | "berkasTranskrip"; label: string }[];
   /** Nama ringkas item, untuk daftar dan antrean. */
   judul: (nilai: Record<string, string>) => string;
 };
 
+/** Kolom di tabel untuk tiap berkas bukti. */
+const KOLOM_BUKTI = { berkas: "berkasId", berkasTranskrip: "berkasTranskripId" } as const;
+export const slotBukti = (def: DefJenis) =>
+  (def.bukti ?? [{ field: "berkas" as const, label: "Bukti" }]).map((b) => ({ ...b, kolom: KOLOM_BUKTI[b.field] }));
+
 export const LABEL_STATUS_VALIDASI: Record<StatusValidasi, string> = {
   DRAF: "Draf",
   MENUNGGU: "Menunggu",
-  DITERIMA: "Diterima",
+  DITERIMA: "Diverifikasi",
   DITOLAK: "Ditolak",
 };
 

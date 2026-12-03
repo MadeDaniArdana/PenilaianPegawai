@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { catatGagal, hapusGagal, terkunci } from "./batas-login";
-import { formatTanggal, hariIni, parseTanggal } from "./tanggal";
+import { catatGagal, hapusGagal, kunciLogin, terkunci } from "./batas-login";
+import { formatTanggal, hariIni, masaKerja, parseTanggal } from "./tanggal";
 
 describe("tanggal", () => {
   it("membaca dan menulis dd/mm/yyyy", () => {
@@ -14,7 +14,23 @@ describe("tanggal", () => {
   });
 });
 
+describe("masa kerja", () => {
+  it("menghitung tahun dan bulan penuh", () => {
+    const h = parseTanggal("15/03/2026")!;
+    expect(masaKerja(parseTanggal("15/12/2023")!, h)).toBe("2 tahun 3 bulan");
+    expect(masaKerja(parseTanggal("16/12/2023")!, h)).toBe("2 tahun 2 bulan");
+    expect(masaKerja(parseTanggal("15/03/2025")!, h)).toBe("1 tahun");
+    expect(masaKerja(parseTanggal("01/03/2026")!, h)).toBe("0 bulan");
+    expect(masaKerja(parseTanggal("01/04/2026")!, h)).toBe("-");
+  });
+});
+
 describe("batas percobaan login", () => {
+  it("kunci per akun: huruf besar, spasi, dan header apa pun tidak membuat kunci baru", () => {
+    expect(kunciLogin(" Admin@UTI.ac.id ")).toBe(kunciLogin("admin@uti.ac.id"));
+    expect(kunciLogin("NIK1")).not.toBe(kunciLogin("NIK2"));
+  });
+
   it("terkunci setelah 5 gagal, terbuka setelah 15 menit atau berhasil", () => {
     for (let i = 0; i < 4; i++) catatGagal("a", 0);
     expect(terkunci("a", 0)).toBe(false);

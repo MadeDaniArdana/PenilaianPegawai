@@ -10,9 +10,9 @@ import { simpanPegawaiBaru } from "./service";
 export const MAKS_BYTE_IMPOR = 5 * 1024 * 1024;
 export const MAKS_BARIS_IMPOR = 2000;
 
-export const KOLOM_IMPOR = ["NIK", "NITK", "Nama", "Jabatan", "Unit Kerja", "Mulai Kerja", "Email", "Status"] as const;
+export const KOLOM_IMPOR = ["NIK", "NITK", "Nama", "Jabatan", "Unit Kerja", "Mulai Kerja", "Email", "No Telp", "Keterangan", "Status"] as const;
 type Kolom = (typeof KOLOM_IMPOR)[number];
-const WAJIB: Kolom[] = ["NIK", "Nama", "Jabatan", "Unit Kerja", "Mulai Kerja"];
+const WAJIB: Kolom[] = ["NIK", "Nama", "Jabatan", "Unit Kerja", "Mulai Kerja", "Email"];
 
 // Judul kolom lain yang dipakai spreadsheet lama.
 const ALIAS_KOLOM: Record<string, Kolom> = { "alamat email": "Email", "e-mail": "Email", "tmt": "Mulai Kerja" };
@@ -59,11 +59,11 @@ export async function buatTemplat(): Promise<Buffer> {
   ws.getRow(1).font = { bold: true };
   ws.views = [{ state: "frozen", ySplit: 1 }];
   // Format teks supaya nol di depan NIK/NITK tidak hilang dan tanggal tidak diubah Excel.
-  for (const kolom of [1, 2, 6]) ws.getColumn(kolom).numFmt = "@";
+  for (const kolom of [1, 2, 6, 8]) ws.getColumn(kolom).numFmt = "@";
 
   const ref = wb.addWorksheet("Petunjuk");
   ref.columns = [{ width: 40 }, { width: 40 }];
-  ref.addRow(["Mulai Kerja berformat dd/mm/yyyy. Status boleh kosong (Aktif)."]);
+  ref.addRow(["Mulai Kerja berformat dd/mm/yyyy. Email wajib. Keterangan: Kontrak, Tetap, atau Magang (kosong = Tetap). Status boleh kosong (Aktif)."]);
   ref.addRow(["Unit Kerja harus salah satu nama berikut:"]);
   for (const u of await db.unitKerja.findMany({ orderBy: { nama: "asc" } })) ref.addRow([u.nama]);
   return Buffer.from(await wb.xlsx.writeBuffer());
@@ -144,6 +144,8 @@ export async function bacaImpor(berkas: ArrayBuffer): Promise<BarisImpor[]> {
       jabatan: isi.Jabatan,
       mulaiKerja: isi["Mulai Kerja"],
       email: isi.Email,
+      telepon: isi["No Telp"],
+      keterangan: (isi.Keterangan || "Tetap").toUpperCase().replace(/[^A-Z]/g, ""),
       status: isi.Status ? isi.Status.toUpperCase().replace(/[^A-Z]/g, "") : "AKTIF",
     });
     if (!cek.success) {

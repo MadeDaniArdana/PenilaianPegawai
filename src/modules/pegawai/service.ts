@@ -17,6 +17,10 @@ async function pastikanUnik(tx: Tx, d: { nik?: string; nitk: string | null; emai
     if (!nilai) continue;
     const p = await tx.pegawai.findFirst({ where: { [kolom]: nilai, ...lain } });
     if (p) errors[kolom] = `${label} ini sudah dipakai oleh ${sebut(p)}.`;
+    // Login memakai NIK untuk pegawai dan satpam, jadi NIK tidak boleh kembar di antara keduanya.
+    else if (kolom === "nik" && !kecualiId && (await tx.satpam.findUnique({ where: { nik: nilai } }))) {
+      errors.nik = "NIK ini sudah dipakai satpam.";
+    }
   }
   if (!errors.email && d.email) {
     const u = await tx.user.findUnique({ where: { email: d.email } });

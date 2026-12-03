@@ -26,9 +26,12 @@ export function Lonceng() {
   useEffect(() => {
     const awal = setTimeout(muat, 0);
     const tiap = setInterval(muat, 30_000);
+    // Kembali ke tab ini: segarkan segera, agar notifikasi yang sudah selesai langsung hilang.
+    window.addEventListener("focus", muat);
     return () => {
       clearTimeout(awal);
       clearInterval(tiap);
+      window.removeEventListener("focus", muat);
     };
   }, [muat, path]);
 

@@ -7,7 +7,7 @@ import { hapusDariDisk, periksaBerkas, tulisBerkas } from "@/lib/storage";
 import type { Peran, StatusValidasi } from "@/generated/prisma/enums";
 import { delegasi, type Item } from "./delegasi";
 import { defJenis } from "./jenis";
-import type { DefJenis } from "./tipe";
+import { slotBukti, type DefJenis } from "./tipe";
 
 export type Aktor = { userId: string; peran: Peran; pegawaiId: string | null };
 export type Aksi = "simpan" | "kirim" | "terima";
@@ -46,6 +46,13 @@ function jejak(status: StatusValidasi, aktorId: string, berubah: boolean) {
   return kosong;
 }
 
+/** Notifikasi yang menunggu tindakan (pengajuan baru, ditolak) hilang begitu item berpindah status atau dihapus. */
+function selesaikan(tx: Tx, def: DefJenis, id: string) {
+  return tx.notifikasi.deleteMany({
+    where: { tautan: { in: [`/validasi?jenis=${def.slug}&id=${id}`, `/rekam-jejak?tab=${def.slug}&id=${id}`] } },
+  });
+}
+
 async function kabari(
   tx: Tx,
   def: DefJenis,
@@ -81,7 +88,7 @@ async function kabari(
   }[status];
   const user = await tx.user.findUnique({ where: { pegawaiId: item.pegawaiId }, select: { id: true } });
   if (judul && user) {
-    await tx.notifikasi.create({ data: { penerimaId: user.id, judul, tautan: `/rekam-jejak?tab=${def.slug}` } });
+    await tx.notifikasi.create({ data: { penerimaId: user.id, judul, tautan: `/rekam-jejak?tab=${def.slug}&id=${item.id}` } });
   }
 }
 
@@ -91,6 +98,7 @@ export type Permintaan = {
   nilai: Record<string, string>;
   aksi: Aksi;
   berkas: File | null;
+  berkasTranskrip?: File | null;
   /** Hanya dipakai Kepegawaian saat menambah; diabaikan untuk Pegawai. */
   peserta?: string[];
 };
@@ -106,7 +114,20 @@ export async function simpanRekam(aktor: Aktor, p: Permintaan): Promise<{ ids: s
       throw new GalatBisnis(pesan, { [f.name]: pesan });
     }
   }
-  const berkas = p.berkas && p.berkas.size > 0 ? await periksaBerkas(p.berkas) : null;
+  // Satu entri per berkas bukti (pendidikan: ijazah + transkrip; lainnya: satu bukti).
+  const slot = slotBukti(def);
+  const siap: Record<string, Awaited<ReturnType<typeof periksaBerkas>> | null> = {};
+  for (const s of slot) {
+    const f = s.field === "berkas" ? p.berkas : p.berkasTranskrip;
+    try {
+      siap[s.field] = f && f.size > 0 ? await periksaBerkas(f) : null;
+    } catch (e) {
+      if (e instanceof GalatBisnis && e.errors?.berkas && s.field !== "berkas") {
+        throw new GalatBisnis(e.message, { [s.field]: e.errors.berkas });
+      }
+      throw e;
+    }
+  }
 
   // Daftar target: satu item yang diubah, atau satu item baru per peserta.
   let target: (Item | { pegawaiId: string })[];
@@ -129,17 +150,24 @@ export async function simpanRekam(aktor: Aktor, p: Permintaan): Promise<{ ids: s
     const lama = "id" in t ? t : null;
     const status = statusBaru(lama?.status ?? null, p.aksi);
     const butuhBukti = def.buktiWajib && (status === "MENUNGGU" || status === "DITERIMA");
-    if (butuhBukti && !berkas && !lama?.berkasId) {
-      const pesan = "Bukti wajib dilampirkan sebelum dikirim untuk validasi.";
-      throw new GalatBisnis(pesan, { berkas: pesan });
+    if (!butuhBukti) continue;
+    for (const s of slot) {
+      if (!siap[s.field] && !lama?.[s.kolom]) {
+        const pesan = `${s.label} wajib dilampirkan sebelum dikirim untuk validasi.`;
+        throw new GalatBisnis(pesan, { [s.field]: pesan });
+      }
     }
   }
 
   // Berkas ditulis dulu (satu salinan per item), lalu dibersihkan bila transaksi gagal.
-  const ditulis: string[] = [];
+  const ditulis: Record<string, string[]> = {};
   const usang: string[] = [];
   try {
-    if (berkas) for (let i = 0; i < target.length; i++) ditulis.push(await tulisBerkas(berkas.isi));
+    for (const s of slot) {
+      ditulis[s.field] = [];
+      const b = siap[s.field];
+      if (b) for (let i = 0; i < target.length; i++) ditulis[s.field].push(await tulisBerkas(b.isi));
+    }
 
     const ids = await db.$transaction(async (tx) => {
       const hasil: string[] = [];
@@ -148,22 +176,26 @@ export async function simpanRekam(aktor: Aktor, p: Permintaan): Promise<{ ids: s
         const status = statusBaru(lama?.status ?? null, p.aksi);
         const berubah = status !== lama?.status;
 
-        const berkasBaru = berkas
-          ? await tx.berkas.create({
-              data: {
-                namaAsli: berkas.namaAsli,
-                mime: berkas.mime,
-                ukuran: berkas.ukuran,
-                sha256: berkas.sha256,
-                path: ditulis[i],
-                diunggahOlehId: aktor.userId,
-              },
-            })
-          : null;
+        const baru: Record<string, string> = {};
+        for (const s of slot) {
+          const b = siap[s.field];
+          if (!b) continue;
+          const rekam = await tx.berkas.create({
+            data: {
+              namaAsli: b.namaAsli,
+              mime: b.mime,
+              ukuran: b.ukuran,
+              sha256: b.sha256,
+              path: ditulis[s.field][i],
+              diunggahOlehId: aktor.userId,
+            },
+          });
+          baru[s.kolom] = rekam.id;
+        }
 
         const isi = {
           ...data,
-          ...(berkasBaru ? { berkasId: berkasBaru.id } : {}),
+          ...baru,
           status,
           ...jejak(status, aktor.userId, berubah),
         };
@@ -178,9 +210,11 @@ export async function simpanRekam(aktor: Aktor, p: Permintaan): Promise<{ ids: s
           if (count !== 1) throw new GalatBisnis(PESAN_BERUBAH);
           item = await ambil(tx, def, lama.id, aktor);
           // Bukti item yang pernah Diterima disimpan sebagai jejak; selain itu dibuang.
-          if (berkasBaru && lama.berkasId && lama.status !== "DITERIMA") {
-            const bekas = await tx.berkas.delete({ where: { id: lama.berkasId } });
-            usang.push(bekas.path);
+          for (const s of slot) {
+            const lamaId = lama[s.kolom] as string | null;
+            if (baru[s.kolom] && lamaId && lama.status !== "DITERIMA") {
+              usang.push((await tx.berkas.delete({ where: { id: lamaId } })).path);
+            }
           }
         } else {
           item = await delegasi(tx, def).create({ data: { ...isi, pegawaiId: t.pegawaiId } });
@@ -194,7 +228,10 @@ export async function simpanRekam(aktor: Aktor, p: Permintaan): Promise<{ ids: s
           sebelum: lama ?? undefined,
           sesudah: item,
         });
-        if (berubah) await kabari(tx, def, item, status, aktor);
+        if (berubah) {
+          if (lama) await selesaikan(tx, def, item.id);
+          await kabari(tx, def, item, status, aktor);
+        }
         hasil.push(item.id);
       }
       return hasil;
@@ -203,7 +240,7 @@ export async function simpanRekam(aktor: Aktor, p: Permintaan): Promise<{ ids: s
     await Promise.all(usang.map(hapusDariDisk));
     return { ids };
   } catch (e) {
-    await Promise.all(ditulis.map(hapusDariDisk));
+    await Promise.all(Object.values(ditulis).flat().map(hapusDariDisk));
     throw e;
   }
 }
@@ -248,6 +285,7 @@ export async function putuskanRekam(
       sebelum: lama,
       sesudah: item,
     });
+    await selesaikan(tx, def, id);
     await kabari(tx, def, item, status, aktor, alasan || undefined);
   });
 }
@@ -263,8 +301,14 @@ export async function hapusRekam(aktor: Aktor, slug: string, id: string) {
     const { count } = await delegasi(tx, def).deleteMany({ where: { id, status: lama.status } });
     if (count !== 1) throw new GalatBisnis(PESAN_BERUBAH);
     await catatAudit(tx, { aktorId: aktor.userId, aksi: "REKAM_HAPUS", entitas: def.slug, entitasId: id, sebelum: lama });
-    if (!lama.berkasId || lama.status === "DITERIMA") return null;
-    return (await tx.berkas.delete({ where: { id: lama.berkasId } })).path;
+    await selesaikan(tx, def, id);
+    if (lama.status === "DITERIMA") return [];
+    const jalur: string[] = [];
+    for (const s of slotBukti(def)) {
+      const id = lama[s.kolom] as string | null;
+      if (id) jalur.push((await tx.berkas.delete({ where: { id } })).path);
+    }
+    return jalur;
   });
-  if (usang) await hapusDariDisk(usang);
+  await Promise.all(usang.map(hapusDariDisk));
 }

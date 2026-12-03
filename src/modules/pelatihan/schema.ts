@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { tanggal, teks } from "@/lib/zod";
-import { hariIni, parseTanggal } from "@/lib/tanggal";
+import { hariIni } from "@/lib/tanggal";
 import { LABEL_LEVEL, pilihan, type DefJenis } from "@/modules/validasi/tipe";
 
 export const KATEGORI = {
@@ -22,28 +22,19 @@ export const pelatihan: DefJenis = {
     { name: "jenis", label: "Jenis pelatihan", tipe: "teks" },
     { name: "lembaga", label: "Lembaga", tipe: "teks" },
     { name: "level", label: "Level", tipe: "pilih", opsi: LABEL_LEVEL },
-    { name: "tanggalMulai", label: "Tanggal mulai", tipe: "tanggal" },
-    { name: "tanggalSelesai", label: "Tanggal selesai", tipe: "tanggal", opsional: true },
+    // Disimpan di kolom tanggalMulai; kolom tanggalSelesai tidak lagi diisi.
+    { name: "tanggalMulai", label: "Tanggal pelatihan", tipe: "tanggal" },
   ],
-  schema: z
-    .object({
-      kategori: pilihan("Kategori", KATEGORI),
-      nama: teks("Nama atau skema", 200),
-      jenis: teks("Jenis pelatihan"),
-      lembaga: teks("Lembaga", 200),
-      level: pilihan("Level", LABEL_LEVEL),
-      tanggalMulai: tanggal("Tanggal mulai").refine((d) => d <= hariIni(), "Tanggal mulai tidak boleh di masa depan."),
-      tanggalSelesai: z.string().transform((v, ctx) => {
-        if (!v.trim()) return null;
-        const d = parseTanggal(v);
-        if (d) return d;
-        ctx.addIssue({ code: "custom", message: "Tanggal selesai harus berformat dd/mm/yyyy." });
-        return z.NEVER;
-      }),
-    })
-    .refine((v) => !v.tanggalSelesai || v.tanggalSelesai >= v.tanggalMulai, {
-      path: ["tanggalSelesai"],
-      message: "Tanggal selesai tidak boleh sebelum tanggal mulai.",
-    }),
+  schema: z.object({
+    kategori: pilihan("Kategori", KATEGORI),
+    nama: teks("Nama atau skema", 200),
+    jenis: teks("Jenis pelatihan"),
+    lembaga: teks("Lembaga", 200),
+    level: pilihan("Level", LABEL_LEVEL),
+    tanggalMulai: tanggal("Tanggal pelatihan").refine(
+      (d) => d <= hariIni(),
+      "Tanggal pelatihan tidak boleh di masa depan.",
+    ),
+  }),
   judul: (v) => v.nama,
 };

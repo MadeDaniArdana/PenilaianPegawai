@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import type { Laporan } from "@/modules/laporan/service";
-import { kop, logo } from "./kop";
+import { barisTtd, kop, logo, rasioLogo } from "./kop";
 import { rentangSama } from "./susun";
 
 const SIDEBAR = "FF14275E";
@@ -13,24 +13,108 @@ const garis: Partial<ExcelJS.Borders> = {
 const isi = (argb: string): ExcelJS.Fill => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
 const ANGKA = /^[\d.,\-/]+$/;
 
-/** Blok tanda tangan: "Mengetahui" di kolom 1, "Dibuat Oleh" di kolom `kanan`. */
-function tandaTangan(wb: ExcelJS.Workbook, ws: ExcelJS.Worksheet, penanda: Laporan["penanda"], awal: number, kanan: number) {
-  penanda.forEach((p, i) => {
-    const kolom = i === 0 ? 1 : kanan;
-    const tulis = (geser: number, teks: string, tebal = false) => {
-      const sel = ws.getCell(awal + geser, kolom);
+/** Tabel kedua di bawah tabel utama: tiap kolomnya menggabung `span` kolom tabel utama. Mengembalikan baris terakhir. */
+function tabelTambahan(ws: ExcelJS.Worksheet, t: NonNullable<Laporan["tambahan"]>[number], awal: number, n: number) {
+  const gabungSel = (r: number, c: number, span: number, nilai: string, gaya: (sel: ExcelJS.Cell) => void) => {
+    for (let k = 0; k < span; k++) ws.getCell(r, c + k).border = garis;
+    if (span > 1) ws.mergeCells(r, c, r, c + span - 1);
+    const sel = ws.getCell(r, c);
+    sel.value = nilai;
+    gaya(sel);
+  };
+  const judul = ws.getCell(awal, 1);
+  judul.value = t.judul;
+  judul.font = { bold: true };
+
+  let r = awal + 1;
+  let c = 1;
+  for (const k of t.kolom) {
+    gabungSel(r, c, k.span, k.label, (sel) => {
+      sel.font = { bold: true, color: { argb: "FFFFFFFF" } };
+      sel.fill = isi(SIDEBAR);
+      sel.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+    });
+    c += k.span;
+  }
+  ws.getRow(r).height = 32;
+
+  const bagian = new Set(t.bagian);
+  t.baris.forEach((b, i) => {
+    r++;
+    if (bagian.has(i)) {
+      for (let k = 1; k <= n; k++) {
+        const sel = ws.getCell(r, k);
+        sel.fill = isi("FFC7D2FE");
+        sel.border = { top: garis.top, bottom: garis.bottom };
+      }
+      ws.getCell(r, 1).value = b[0];
+      ws.getCell(r, 1).font = { bold: true };
+      return;
+    }
+    let kolom = 1;
+    b.forEach((teks, j) => {
+      gabungSel(r, kolom, t.kolom[j].span, teks, (sel) => {
+        sel.alignment = { horizontal: j < 2 ? "left" : "center", vertical: "middle", wrapText: true };
+      });
+      kolom += t.kolom[j].span;
+    });
+  });
+  return r;
+}
+
+/** Kop surat di pojok kiri atas, sejajar dengan tiga baris judul (baris 1-3). Tanpa public/logo-uti.png dilewati. */
+function kopSurat(wb: ExcelJS.Workbook, ws: ExcelJS.Worksheet) {
+  const gambar = logo();
+  if (!gambar) return;
+  const id = wb.addImage({ buffer: gambar as unknown as ExcelJS.Buffer, extension: "png" });
+  ws.addImage(id, { tl: { col: 0.05, row: 0.2 }, ext: { width: Math.round(48 * rasioLogo(gambar)), height: 48 } });
+}
+
+/** Judul (baris 1-3) digabung dari kolom pertama di kanan kop surat sampai kolom `akhir`, agar tidak tertimpa gambar. */
+function judulSejajarKop(ws: ExcelJS.Worksheet, akhir: number) {
+  const gambar = logo();
+  const px = (c: number) => (ws.getColumn(c).width ?? 10) * 7 + 5;
+  const lebarLogo = gambar ? Math.round(48 * rasioLogo(gambar)) + 12 : 0;
+  // Seperti PDF: judul di tengah seluruh lebar tabel selama tidak menabrak kop surat; bila sempit, mulai di kanan kop.
+  const total = Array.from({ length: akhir }, (_, i) => px(i + 1)).reduce((x, y) => x + y, 0);
+  const terpanjang = Math.max(...[1, 2, 3].map((r) => String(ws.getCell(r, 1).value ?? "").length)) * 7.5;
+  let mulai = 1;
+  if (total / 2 - terpanjang / 2 < lebarLogo) {
+    for (let lebar = 0; mulai < akhir && lebar < lebarLogo; mulai++) lebar += px(mulai);
+  }
+  for (let r = 1; r <= 3; r++) {
+    const sel = ws.getCell(r, 1);
+    const { value, font } = sel;
+    if (mulai > 1) {
+      sel.value = null;
+      ws.getCell(r, mulai).value = value;
+      ws.getCell(r, mulai).font = font;
+    }
+    if (akhir > mulai) ws.mergeCells(r, mulai, r, akhir);
+    ws.getCell(r, mulai).alignment = { horizontal: "center", vertical: "middle" };
+  }
+}
+
+/** Blok tanda tangan seperti contoh layout: kiri rata kiri, kanan rata kanan, "Disetujui," di tengah baris kedua. */
+function tandaTangan(ws: ExcelJS.Worksheet, penanda: Laporan["penanda"], awal: number, kanan: number) {
+  barisTtd(penanda).forEach((b, i) => {
+    const dasar = awal + i * 8; // salam, jabatan, 4 baris ruang tanda tangan, nama, 1 baris jeda
+    const tulis = (baris: number, kolom: number, teks: string, rata: "left" | "right", tebal = false) => {
+      const sel = ws.getCell(baris, kolom);
       sel.value = teks;
       sel.font = { bold: tebal };
+      sel.alignment = { horizontal: rata };
     };
-    tulis(0, p.salam);
-    tulis(1, `${p.jabatan},`);
-    tulis(6, p.nama ?? "(..............................)", true);
-    if (p.gambar) {
-      const id = wb.addImage({
-        buffer: p.gambar.isi as unknown as ExcelJS.Buffer,
-        extension: p.gambar.ext === "jpg" ? "jpeg" : "png",
-      });
-      ws.addImage(id, { tl: { col: kolom - 1 + 0.1, row: awal + 1.1 }, ext: { width: 120, height: 70 } });
+    if (b.tengah) {
+      ws.mergeCells(dasar, 1, dasar, kanan);
+      ws.getCell(dasar, 1).value = b.tengah;
+      ws.getCell(dasar, 1).alignment = { horizontal: "center" };
+    }
+    for (const [p, kolom, rata] of [[b.kiri, 1, "left"], [b.kanan, kanan, "right"]] as const) {
+      if (!p) continue;
+      if (p.salam) tulis(dasar, kolom, p.salam, rata);
+      tulis(dasar + 1, kolom, `${p.jabatan},`, rata);
+      tulis(dasar + 6, kolom, p.nama ?? "(..............................)", rata, true);
     }
   });
 }
@@ -54,13 +138,13 @@ async function excelMatriks(l: Laporan, m: NonNullable<Laporan["matriks"]>): Pro
   const k = kop();
   // Judul digabung selebar halaman pertama saja agar tetap terlihat saat pegawainya banyak.
   const lebarJudul = Math.min(akhirKolom, 23);
-  [l.judul.toUpperCase(), `${k.universitas} - ${k.unit}`, `${l.filter} (dicetak ${l.tanggalCetak})`].forEach((teks, i) => {
+  [l.judul.toUpperCase(), k.universitas, `${l.filter} (dicetak ${l.tanggalCetak})`].forEach((teks, i) => {
     const sel = ws.getCell(i + 1, 1);
     sel.value = teks;
     sel.font = { bold: i < 2, size: i === 2 ? 11 : 13 };
     sel.alignment = { horizontal: "center" };
-    ws.mergeCells(i + 1, 1, i + 1, lebarJudul);
   });
+
 
   const tulis = (
     r: number,
@@ -139,17 +223,41 @@ async function excelMatriks(l: Laporan, m: NonNullable<Laporan["matriks"]>): Pro
   [18, 24, 8].forEach((lebar, i) => (ws.getColumn(i + 1).width = lebar));
   for (let c = 4; c <= akhirKolom; c++) ws.getColumn(c).width = 10;
 
-  tandaTangan(wb, ws, l.penanda, r + 3, Math.max(4, Math.min(akhirKolom, 23) - 3));
+  judulSejajarKop(ws, lebarJudul);
+  kopSurat(wb, ws);
+  tandaTangan(ws, l.penanda, r + 3, Math.max(4, lebarJudul));
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}
+
+/** Nama lembar: maks. 31 karakter, tanpa \ / * ? : [ ], dan unik di buku kerja. */
+const namaLembar = (wb: ExcelJS.Workbook, teks: string) => {
+  const dasar = teks.replace(/[\\/*?:[\]]/g, "-").slice(0, 28);
+  let nama = dasar;
+  for (let i = 2; wb.getWorksheet(nama); i++) nama = `${dasar} ${i}`;
+  return nama;
+};
+
+/**
+ * Satu lembar per bagian dokumen: tiap semester (dan gabungan Ganjil/Genap) di lembarnya sendiri, tetap satu berkas.
+ * Tanda tangan hanya di lembar terakhir.
+ */
+export async function buatExcel(l: Laporan): Promise<Buffer> {
+  if (l.matriks) return excelMatriks(l, l.matriks);
+  const wb = new ExcelJS.Workbook();
+  if (l.seksi) {
+    const bagian = l.seksi;
+    bagian.forEach((sk, i) =>
+      tulisLembar(wb, { ...l, kolom: sk.kolom, baris: sk.baris, filter: sk.subjudul, tanggalCetak: "", seksi: undefined }, namaLembar(wb, sk.subjudul), i === bagian.length - 1, true),
+    );
+  } else tulisLembar(wb, l, "Laporan", true);
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
 
 /** Tiga baris teratas: universitas, judul, filter. Header mulai baris 4 (dua baris bila ada kelompok kolom). */
-export async function buatExcel(l: Laporan): Promise<Buffer> {
-  if (l.matriks) return excelMatriks(l, l.matriks);
-  const wb = new ExcelJS.Workbook();
+function tulisLembar(wb: ExcelJS.Workbook, l: Laporan, nama: string, denganTtd: boolean, gabungUnit = false) {
   const dua = l.kolom.some((c) => c.grup);
   const barisHeader = dua ? 5 : 4;
-  const ws = wb.addWorksheet("Laporan", {
+  const ws = wb.addWorksheet(nama, {
     views: [{ state: "frozen", ySplit: barisHeader }],
     pageSetup: {
       paperSize: (l.kertas === "A3" ? 8 : 9) as ExcelJS.PaperSize, // A3 : A4
@@ -164,11 +272,11 @@ export async function buatExcel(l: Laporan): Promise<Buffer> {
   });
   const n = l.kolom.length;
   const k = kop();
-  [`${k.universitas} - ${k.unit}`, `${l.judul} (dicetak ${l.tanggalCetak})`, `Filter: ${l.filter}`].forEach((teks, i) => {
+  // Kop seperti contoh layout: kop surat di pojok kiri atas, lalu judul, universitas, filter dan tanggal cetak.
+  [l.judul.toUpperCase(), k.universitas, l.tanggalCetak ? `${l.filter} (dicetak ${l.tanggalCetak})` : l.filter].forEach((teks, i) => {
     const row = ws.addRow([teks]);
-    row.font = { bold: i < 2, size: i === 0 ? 14 : 11 };
+    row.font = { bold: i < 2, size: i === 0 ? 13 : 11 };
     row.height = i === 0 ? 22 : 17;
-    ws.mergeCells(i + 1, 1, i + 1, n);
     row.getCell(1).alignment = { horizontal: "center", vertical: "middle" };
   });
 
@@ -235,6 +343,17 @@ export async function buatExcel(l: Laporan): Promise<Buffer> {
     }
   }
   for (const i of ringkasan) ws.mergeCells(awalIsi + i, 2, awalIsi + i, n - 2);
+  // Unit Kerja yang sama berurutan digabung jadi satu sel.
+  const kolUnit = gabungUnit ? l.kolom.findIndex((c) => c.label === "Unit Kerja") : -1;
+  if (kolUnit >= 0) {
+    // Jabatan digabung per unit: Jabatan yang sama di unit lain tidak ikut tergabung.
+    const kolJabatan = l.kolom.findIndex((c) => c.label === "Jabatan");
+    for (const [kol, kunci] of [[kolUnit, (b: string[]) => b[kolUnit]], ...(kolJabatan >= 0 ? [[kolJabatan, (b: string[]) => `${b[kolUnit]} ${b[kolJabatan]}`] as const] : [])] as const) {
+      for (const [awal, akhir] of rentangSama(l.baris.map(kunci))) {
+        if (akhir > awal) ws.mergeCells(awalIsi + awal, kol + 1, awalIsi + akhir, kol + 1);
+      }
+    }
+  }
 
   if (!l.gabung) {
     ws.autoFilter = { from: { row: barisHeader, column: 1 }, to: { row: barisHeader + l.baris.length, column: n } };
@@ -244,16 +363,9 @@ export async function buatExcel(l: Laporan): Promise<Buffer> {
     ws.getColumn(i + 1).width = Math.min(45, Math.max(8, terpanjang + 3));
   });
 
-  const gambarLogo = logo();
-  if (gambarLogo) {
-    const id = wb.addImage({ buffer: gambarLogo as unknown as ExcelJS.Buffer, extension: "png" });
-    ws.addImage(id, { tl: { col: 0.1, row: 0.1 }, ext: { width: 54, height: 54 } });
-  }
-
-  const awalTtd = barisHeader + l.baris.length + 3;
-  let kananMulai = n;
-  for (let lebar = 0; kananMulai > 1 && lebar < 28; kananMulai--) lebar += ws.getColumn(kananMulai).width ?? 10;
-  tandaTangan(wb, ws, l.penanda, awalTtd, Math.max(2, kananMulai + 1));
-
-  return Buffer.from(await wb.xlsx.writeBuffer());
+  let akhirKonten = barisHeader + l.baris.length;
+  for (const t of l.tambahan ?? []) akhirKonten = tabelTambahan(ws, t, akhirKonten + 2, n);
+  judulSejajarKop(ws, n);
+  kopSurat(wb, ws); // setelah semua baris ada: addImage tidak boleh mendahului baris judul
+  if (denganTtd) tandaTangan(ws, l.penanda, akhirKonten + 3, Math.max(2, n));
 }

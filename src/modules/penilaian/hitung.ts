@@ -1,7 +1,7 @@
 // Mengambil data dari database lalu menyerahkannya ke mesin murni (src/lib/scoring).
 import type { Tx } from "@/lib/db";
 import { GalatBisnis } from "@/lib/hasil";
-import { hitungPenilaian, type Konfigurasi } from "@/lib/scoring/engine";
+import { hitungPenilaian, nilaiKedisiplinan, type Konfigurasi } from "@/lib/scoring/engine";
 import type { Predikat } from "@/generated/prisma/enums";
 import { TINGKAT_KINERJA, TINGKAT_POTENSI } from "./label";
 
@@ -17,6 +17,7 @@ export async function muatKonfigurasi(tx: Tx): Promise<Konfigurasi> {
       pendidikan: k.bobotPendidikan.toNumber(),
       kompetensi: k.bobotKompetensi.toNumber(),
       kinerja: k.bobotKinerja.toNumber(),
+      kedisiplinan: k.bobotKedisiplinan.toNumber(),
       pelatihan: k.bobotPelatihan.toNumber(),
       sertifikasi: k.bobotSertifikasi.toNumber(),
       prestasi: k.bobotPrestasi.toNumber(),
@@ -81,6 +82,7 @@ export async function hitungPeriode(
     include: {
       unitKerja: true,
       kinerja: { where: { periodeId: periode.id } },
+      kedisiplinan: { where: { periodeId: periode.id } },
       ...itemSampai(periode),
     },
   });
@@ -88,7 +90,9 @@ export async function hitungPeriode(
   return pegawai.map((p) => {
     const k = p.kinerja[0];
     const kinerja = k ? { progja: k.ketercapaianProgja.toNumber(), kuesioner: k.kuesioner.toNumber() } : null;
-    const h = hitungPenilaian(p, kinerja ?? { progja: 0, kuesioner: 0 }, cfg);
+    const d = p.kedisiplinan[0];
+    const disiplin = d ? nilaiKedisiplinan(d.hadirTepatWaktu, d.hariKerja) : 0;
+    const h = hitungPenilaian(p, kinerja ?? { progja: 0, kuesioner: 0 }, cfg, disiplin);
     return {
       pegawaiId: p.id,
       unitKerjaId: p.unitKerjaId,
@@ -110,6 +114,7 @@ export async function hitungPeriode(
       nilaiOrganisasi: dua(h.nOrganisasi),
       nilaiKompetensi: dua(h.nKompetensi),
       nilaiKinerja: dua(h.nKinerja),
+      nilaiKedisiplinan: dua(h.nKedisiplinan),
       total: dua(h.total),
       potensi: dua(h.potensi),
       predikat: h.predikat as Predikat,

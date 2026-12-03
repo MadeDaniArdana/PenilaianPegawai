@@ -11,7 +11,7 @@ import { pratinjauImporAction, simpanImporAction } from "@/modules/pegawai/actio
 type Baris = { baris: number; isi: Record<string, string>; galat: string[] };
 type Akun = { nik: string; nama: string; sandi: string };
 
-const KOLOM = ["NIK", "NITK", "Nama", "Jabatan", "Unit Kerja", "Mulai Kerja", "Email", "Status"];
+const KOLOM = ["NIK", "NITK", "Nama", "Jabatan", "Unit Kerja", "Mulai Kerja", "Email", "No Telp", "Keterangan", "Status"];
 
 function unduhCsv(akun: Akun[]) {
   // Awalan ' mencegah isi sel dijalankan sebagai rumus saat dibuka di Excel.

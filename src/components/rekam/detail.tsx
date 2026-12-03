@@ -2,7 +2,7 @@ import { Lock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { BISA_DIPRATINJAU, formatUkuran } from "@/lib/batas-berkas";
 import type { StatusValidasi } from "@/generated/prisma/enums";
-import { LABEL_STATUS_VALIDASI, type DefJenis } from "@/modules/validasi/tipe";
+import { LABEL_STATUS_VALIDASI, slotBukti, type DefJenis } from "@/modules/validasi/tipe";
 import type { BarisRekam } from "@/modules/validasi/queries";
 
 // Selalu teks + warna, tidak hanya warna.
@@ -64,10 +64,12 @@ export function DetailRekam({ def, baris }: { def: DefJenis; baris: BarisRekam }
         ))}
       </dl>
       {baris.catatan && <p className="rounded-lg bg-red-50 p-2 text-red-900">Alasan ditolak: {baris.catatan}</p>}
-      <div>
-        <div className="text-muted-foreground">Bukti</div>
-        <Bukti berkas={baris.berkas} pratinjau />
-      </div>
+      {slotBukti(def).map((s) => (
+        <div key={s.field}>
+          <div className="text-muted-foreground">{s.label}</div>
+          <Bukti berkas={baris[s.field]} pratinjau />
+        </div>
+      ))}
     </div>
   );
 }

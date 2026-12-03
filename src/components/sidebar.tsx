@@ -1,6 +1,7 @@
 "use client";
 
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import Image from "next/image";
 import { useState } from "react";
 import { simpanKue } from "./kue";
 import { Menu, type ItemMenu } from "./menu";
@@ -12,7 +13,7 @@ const layarKecil = () => window.matchMedia("(max-width: 767px)").matches;
  * Layar kecil: ciut secara bawaan; saat diperbesar menimpa isi halaman agar isi tidak terjepit.
  * Varian CSS `ciut:` ada di globals.css.
  */
-export function Sidebar({ item, awalKecil, awalTutup }: { item: ItemMenu[]; awalKecil: boolean; awalTutup: string[] }) {
+export function Sidebar({ item, awalKecil, awalTutup, subjudul = "Pegawai UTI" }: { item: ItemMenu[]; awalKecil: boolean; awalTutup: string[]; subjudul?: string }) {
   const [kecil, setKecil] = useState(awalKecil);
   const [buka, setBuka] = useState(false);
 
@@ -30,12 +31,10 @@ export function Sidebar({ item, awalKecil, awalTutup }: { item: ItemMenu[]; awal
         className="sticky top-0 flex h-dvh w-60 flex-col bg-sidebar text-sidebar-foreground ciut:w-16"
       >
         <div className="flex items-center gap-3 border-b border-white/10 py-3 pr-2 pl-3 ciut:flex-col ciut:gap-1 ciut:px-0">
-          <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-lg bg-white text-sm font-bold text-primary">
-            UTI
-          </span>
+          <Image src="/logo-web.png" alt="" width={36} height={36} className="size-9 shrink-0 object-contain" />
           <span className="min-w-0 flex-1 leading-tight ciut:sr-only">
             <span className="block font-semibold text-white">Penilaian Kinerja</span>
-            <span className="block text-xs">Pegawai UTI</span>
+            <span className="block text-xs">{subjudul}</span>
           </span>
           <button
             type="button"

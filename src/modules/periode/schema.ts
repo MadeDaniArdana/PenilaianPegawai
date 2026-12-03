@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { tanggal } from "@/lib/zod";
 
-export const LABEL_SEMESTER = { GANJIL: "Ganjil", GENAP: "Genap" } as const;
+export const LABEL_SEMESTER = { GANJIL: "Ganjil", GENAP: "Genap", GANJIL_GENAP: "Ganjil/Genap" } as const;
+/** Yang boleh dipilih di form; Ganjil/Genap dibuat otomatis. */
+export const SEMESTER_FORM = { GANJIL: "Ganjil", GENAP: "Genap" } as const;
 
 export const periodeSchema = z
   .object({

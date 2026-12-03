@@ -20,7 +20,7 @@ export default async function RekamJejak({
       <h1 className="mb-3 text-2xl font-semibold tracking-tight">{def.label}</h1>
       {def.slug === "pelatihan" && (
         <div className="mb-2 flex items-center justify-end gap-2">
-          <span className="text-muted-foreground">Data Diterima milik Anda:</span>
+          <span className="text-muted-foreground">Data Diverifikasi milik Anda:</span>
           <TombolEkspor jenis="pelatihan" query="" />
         </div>
       )}

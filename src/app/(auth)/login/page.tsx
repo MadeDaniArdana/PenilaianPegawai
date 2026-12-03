@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useActionState } from "react";
 import { Field, inputClass } from "@/components/field";
 import { Button } from "@/components/ui/button";
@@ -11,9 +12,7 @@ export default function Login() {
   return (
     <main className="grid min-h-screen lg:grid-cols-2">
       <section className="hidden content-center gap-4 bg-linear-to-br from-sidebar to-primary p-12 text-white lg:grid">
-        <span aria-hidden className="grid size-14 place-items-center rounded-2xl bg-white text-lg font-bold text-primary">
-          UTI
-        </span>
+        <Image src="/logo-web.png" alt="" width={72} height={72} priority className="size-18 object-contain" />
         <p className="max-w-md text-3xl font-semibold tracking-tight">
           Penilaian kinerja tenaga kependidikan dalam satu tempat.
         </p>

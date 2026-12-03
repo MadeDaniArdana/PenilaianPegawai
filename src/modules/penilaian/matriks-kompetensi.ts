@@ -1,5 +1,9 @@
 // Matriks seperti lembar "NILAI KOMPETENSI": baris = variabel dan level, kolom = pegawai. Murni, tanpa I/O.
+import { PERSEN_KOMPETENSI } from "@/lib/scoring/engine";
 import type { rincianKompetensi } from "./rincian";
+
+/** Pengali baris "Total Nilai" di menu Nilai Kompetensi dan ekspornya; sama dengan rumus mesin penilaian. */
+export const PERSEN_NILAI = PERSEN_KOMPETENSI;
 
 type Sel = { jumlah: number; nilai: number };
 
@@ -13,9 +17,10 @@ export type Matriks = {
     /** Jumlah nilai x bobot, per pegawai. */
     total: number[];
   }[];
-  /** Jumlah semua total per pegawai (pendidikan + kompetensi, sudah dikali bobot). */
+  pendidikan: { nilai: number; total: number }[];
+  /** Jumlah total keempat kelompok per pegawai (sudah dikali bobot). */
   akhir: number[];
-  /** Baris "NILAI (60%)" pada lembar: `akhir` x persen ini (bobot pendidikan + kompetensi). */
+  /** Baris "Total Nilai (25%)": `akhir` x persen ini. */
   persenAkhir: number;
   akhirPersen: number[];
 };
@@ -24,10 +29,9 @@ export function matriksKompetensi(
   orang: Matriks["orang"],
   rincian: ReturnType<typeof rincianKompetensi>[],
 ): Matriks {
-  const susun = (r: (typeof rincian)[number]) => [{ nama: "Pendidikan", ...r.pendidikan }, ...r.kelompok];
   // Susunan baris sama untuk semua pegawai; ambil dari yang pertama.
-  const kelompok = (rincian.length ? susun(rincian[0]) : []).map((contoh, k) => {
-    const milik = rincian.map((r) => susun(r)[k]);
+  const kelompok = (rincian.length ? rincian[0].kelompok : []).map((contoh, k) => {
+    const milik = rincian.map((r) => r.kelompok[k]);
     const jumlah = milik.map((m) => ({
       jumlah: m.baris.reduce((a, b) => a + b.jumlah, 0),
       nilai: m.baris.reduce((a, b) => a + b.poin, 0),
@@ -45,7 +49,8 @@ export function matriksKompetensi(
     };
   });
   const akhir = orang.map((_, i) => kelompok.reduce((a, k) => a + k.total[i], 0));
-  // Pendidikan + empat variabel kompetensi; dengan bobot bawaan 15 + 45 = 60.
-  const persenAkhir = rincian.length ? rincian[0].pendidikan.bobot + rincian[0].kelompok.reduce((a, k) => a + k.bobot, 0) : 0;
-  return { orang, kelompok, akhir, persenAkhir, akhirPersen: akhir.map((n) => (n * persenAkhir) / 100) };
+  const persenAkhir = PERSEN_NILAI;
+  // Pendidikan tidak tampil di menu Nilai Kompetensi; hanya Rekap yang masih memakainya.
+  const pendidikan = rincian.map((r) => ({ nilai: r.pendidikan.nilai, total: (r.pendidikan.nilai * r.pendidikan.bobot) / 100 }));
+  return { orang, kelompok, pendidikan, akhir, persenAkhir, akhirPersen: akhir.map((n) => (n * persenAkhir) / 100) };
 }

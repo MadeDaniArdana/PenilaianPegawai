@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const MIN_SANDI = 10;
+export const MIN_SANDI = 8;
 
 export const gantiSandiSchema = z
   .object({

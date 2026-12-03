@@ -1,8 +1,8 @@
 "use client";
 
 import {
-  Award, BookOpen, Building2, CalendarDays, CheckCircle2, ChevronDown, ClipboardList, FileText, Gauge,
-  GraduationCap, Home, PenLine, SlidersHorizontal, Sparkles, Trophy, Users,
+  Award, BookOpen, Building2, CalendarCheck, CalendarDays, CheckCircle2, ChevronDown, ClipboardList, FileText, Gauge,
+  GraduationCap, Home, SlidersHorizontal, Sparkles, Trophy, Users,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -25,6 +25,11 @@ const IKON: Record<string, typeof Home> = {
   "/rekam-jejak?tab=organisasi": Building2,
   "/rekam-jejak-pegawai": ClipboardList,
   "/kinerja": Gauge,
+  "/kedisiplinan": CalendarCheck,
+  "/satpam/kinerja": Gauge,
+  "/satpam/kedisiplinan": CalendarCheck,
+  "/satpam/konfigurasi/penilaian": SlidersHorizontal,
+  "/satpam/konfigurasi/unit-kerja": Building2,
   "/penilaian": Award,
   "/nilai-saya": Award,
   "/kompetensi": Sparkles,
@@ -32,7 +37,21 @@ const IKON: Record<string, typeof Home> = {
   "/konfigurasi/periode": CalendarDays,
   "/konfigurasi/penilaian": SlidersHorizontal,
   "/konfigurasi/unit-kerja": Building2,
-  "/konfigurasi/tanda-tangan": PenLine,
+  "/satpam/beranda": Home,
+  "/satpam/data": Users,
+  "/satpam/pendidikan": GraduationCap,
+  "/satpam/tes-fisik": Gauge,
+  "/satpam/kompetensi": Sparkles,
+  "/satpam/rekam-jejak": ClipboardList,
+  "/satpam/rekap": FileText,
+  "/satpam/evaluasi": Award,
+  "/satpam/validasi": CheckCircle2,
+  "/asisten": Sparkles,
+  "/satpam/asisten": Sparkles,
+  "/satpam-saya/beranda": Home,
+  "/satpam-saya/pendidikan": GraduationCap,
+  "/satpam-saya/kompetensi": Sparkles,
+  "/satpam-saya/nilai": Award,
 };
 
 export type ItemMenu = { href: string; label: string; grup?: string; jumlah?: number };

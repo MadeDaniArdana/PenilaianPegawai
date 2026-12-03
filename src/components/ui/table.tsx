@@ -2,20 +2,26 @@
 
 import * as React from "react"
 import { cn } from "cn"
+import { Paginasi } from "@/components/paginasi"
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
-  return (
+/** `halaman={false}` untuk tabel yang sudah berhalaman di server atau yang tidak perlu dibagi halaman. */
+function Table({ className, halaman = true, ...props }: React.ComponentProps<"table"> & { halaman?: boolean }) {
+  const tabel = (
     <div
       data-slot="table-container"
       className="relative w-full overflow-x-auto"
     >
       <table
         data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
+        className={cn(
+          "w-full caption-bottom border-collapse text-sm [&_tbody_tr:last-child>*]:border-b-0 [&_thead_tr:first-child>*]:border-t-0 [&_tr>:first-child]:border-l-0 [&_tr>:last-child]:border-r-0",
+          className
+        )}
         {...props}
       />
     </div>
   )
+  return halaman ? <Paginasi>{tabel}</Paginasi> : tabel
 }
 
 function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
@@ -69,7 +75,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "h-11 border-white/20 bg-sidebar px-3 text-left align-middle text-xs font-semibold tracking-wide whitespace-nowrap text-white uppercase [&:has([role=checkbox])]:pr-0",
+        "h-11 border border-white/25 bg-sidebar px-3 text-left align-middle text-xs font-semibold tracking-wide whitespace-nowrap text-white uppercase [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}
@@ -82,7 +88,7 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
     <td
       data-slot="table-cell"
       className={cn(
-        "px-3 py-2.5 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
+        "border border-slate-300 px-3 py-2.5 align-middle whitespace-nowrap dark:border-slate-600 [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}

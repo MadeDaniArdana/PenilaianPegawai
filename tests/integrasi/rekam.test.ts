@@ -50,7 +50,6 @@ const PELATIHAN = {
   lembaga: "LLDIKTI",
   level: "NASIONAL",
   tanggalMulai: "12/03/2026",
-  tanggalSelesai: "",
 };
 
 function form(nilai: Record<string, string>, aksi: string, berkas?: File, peserta: string[] = []) {
@@ -87,7 +86,7 @@ beforeAll(async () => {
   for (const k of ["a", "b"] as const) {
     const d = pegawaiSchema.parse({
       nik: `NIK-${k}`, nitk: "", nama: `Pegawai ${k.toUpperCase()}`, jabatan: "Staf", unitKerjaId: unit,
-      mulaiKerja: "01/01/2020", email: `${k}@uti.test`, status: "AKTIF",
+      mulaiKerja: "01/01/2020", email: `${k}@uti.test`, telepon: "", keterangan: "TETAP", status: "AKTIF",
     });
     peg[k] = (await tambahPegawai(d, admin)).id;
   }
@@ -122,6 +121,8 @@ describe("siklus kirim, tolak, perbaiki, terima", () => {
     expect(await item(id)).toMatchObject({ status: "DITOLAK", catatanValidasi: "Sertifikat buram" });
     const u = await db.user.findUniqueOrThrow({ where: { pegawaiId: peg.a } });
     expect((await notifikasiSaya(u.id)).daftar[0].judul).toContain("ditolak: Sertifikat buram");
+    // Pengajuan sudah diselesaikan: notifikasinya di Kepegawaian hilang.
+    expect((await notifikasiSaya(admin)).daftar.filter((n) => n.judul.includes("Pengajuan baru"))).toHaveLength(0);
   });
 
   it("pegawai memperbaiki dan kirim ulang", async () => {
@@ -130,6 +131,10 @@ describe("siklus kirim, tolak, perbaiki, terima", () => {
     expect((await item(id)).status).toBe("DITOLAK");
     await simpanRekamAction("pelatihan", id, form({ ...PELATIHAN, nama: "Workshop KTI" }, "kirim", pdf("baru.pdf")));
     expect(await item(id)).toMatchObject({ status: "MENUNGGU", catatanValidasi: null });
+    // Sudah diperbaiki dan dikirim ulang: notifikasi "ditolak" milik pegawai hilang, pengajuan baru muncul di Kepegawaian.
+    const u = await db.user.findUniqueOrThrow({ where: { pegawaiId: peg.a } });
+    expect((await notifikasiSaya(u.id)).daftar.filter((n) => n.judul.includes("ditolak"))).toHaveLength(0);
+    expect((await notifikasiSaya(admin)).daftar.filter((n) => n.judul.includes("Pengajuan baru"))).toHaveLength(1);
     expect(await db.berkas.count()).toBe(1); // bukti lama dibuang
     expect(await berkasDiDisk()).toBe(1);
   });
@@ -245,8 +250,19 @@ describe("berkas, peserta banyak, dan pendidikan", () => {
   it("pendidikan, prestasi, organisasi: aturan bukti dan riwayat tidak tertimpa", async () => {
     await sebagai("a");
     const s1 = { jenjang: "S1", jurusan: "Informatika", institusi: "UTI", tahunLulus: "2018" };
-    idDari(await simpanRekamAction("pendidikan", null, form(s1, "kirim")));
-    idDari(await simpanRekamAction("pendidikan", null, form({ ...s1, jenjang: "S2", tahunLulus: "2022" }, "kirim")));
+    // Ijazah dan transkrip sama-sama wajib sebelum dikirim.
+    expect(pesan(await simpanRekamAction("pendidikan", null, form(s1, "kirim")))).toContain("Ijazah wajib");
+    expect(pesan(await simpanRekamAction("pendidikan", null, form(s1, "kirim", pdf("ijazah.pdf"))))).toContain("Transkrip wajib");
+    const lengkap = (n: Record<string, string>) => {
+      const f = form(n, "kirim", pdf("ijazah.pdf"));
+      f.set("berkasTranskrip", pdf("transkrip.pdf"));
+      return f;
+    };
+    idDari(await simpanRekamAction("pendidikan", null, lengkap(s1)));
+    idDari(await simpanRekamAction("pendidikan", null, lengkap({ ...s1, jenjang: "S2", tahunLulus: "2022" })));
+    const [baris1] = await rekamMilik("pendidikan", peg.a);
+    expect(baris1.berkas?.namaAsli).toBe("ijazah.pdf");
+    expect(baris1.berkasTranskrip?.namaAsli).toBe("transkrip.pdf");
     expect(await rekamMilik("pendidikan", peg.a)).toHaveLength(2);
 
     const p = { nama: "Lomba", level: "LOKAL", hasil: "JUARA", tahun: "2025" };
@@ -257,11 +273,15 @@ describe("berkas, peserta banyak, dan pendidikan", () => {
   });
 });
 
-it("jenjang: pegawai hanya SMA, D-3, S-1, S-2, S-3; Kepegawaian tetap bisa D-4", async () => {
+it("jenjang: D-1, D-2, dan D-4 ditolak untuk pegawai dan Kepegawaian", async () => {
   const nilai = { jenjang: "D4", jurusan: "Akuntansi", institusi: "Kampus", tahunLulus: "2015" };
   await sebagai("a");
-  expect(pesan(await simpanRekamAction("pendidikan", null, form(nilai, "simpan")))).toContain("tidak tersedia");
+  for (const jenjang of ["D1", "D2", "D4"]) {
+    expect(pesan(await simpanRekamAction("pendidikan", null, form({ ...nilai, jenjang }, "simpan")))).toContain("Periksa");
+  }
   expect(pesan(await simpanRekamAction("pendidikan", null, form({ ...nilai, jenjang: "D3" }, "simpan")))).toBe("OK");
   await sebagaiAdmin();
-  expect(pesan(await simpanRekamAction("pendidikan", null, form(nilai, "simpan", undefined, [peg.a])))).toBe("OK");
+  for (const jenjang of ["D1", "D2", "D4"]) {
+    expect(pesan(await simpanRekamAction("pendidikan", null, form({ ...nilai, jenjang }, "simpan", undefined, [peg.a])))).toContain("Periksa");
+  }
 });

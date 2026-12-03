@@ -32,8 +32,8 @@ const peg = { siti: "", budi: "", keluar: "" };
 const periode = () => db.periode.findUniqueOrThrow({ where: { id: periodeId } });
 
 const konfigurasi = {
-  bobotPendidikan: "15", bobotKompetensi: "45", bobotKinerja: "40",
-  bobotPelatihan: "10", bobotSertifikasi: "15", bobotPrestasi: "10", bobotOrganisasi: "10",
+  bobotPendidikan: "15", bobotKompetensi: "25", bobotKinerja: "40", bobotKedisiplinan: "20",
+  bobotPelatihan: "5", bobotSertifikasi: "10", bobotPrestasi: "5", bobotOrganisasi: "5",
 };
 
 async function masuk(userId: string) {
@@ -75,7 +75,7 @@ beforeAll(async () => {
   for (const [i, k] of (["siti", "budi", "keluar"] as const).entries()) {
     const d = pegawaiSchema.parse({
       nik: `N${i}`, nitk: "", nama: k, jabatan: "Staf", unitKerjaId: unit,
-      mulaiKerja: "01/01/2020", email: `${k}@uti.test`, status: "AKTIF",
+      mulaiKerja: "01/01/2020", email: `${k}@uti.test`, telepon: "", keterangan: "TETAP", status: "AKTIF",
     });
     peg[k] = (await tambahPegawai(d, admin)).id;
   }
@@ -100,6 +100,7 @@ beforeAll(async () => {
   });
   await db.organisasi.createMany({ data: Array.from({ length: 3 }, () => ({ ...p, nama: "x", peran: "ANGGOTA" as const, tahun: 2025 })) });
   await simpanKinerja(periodeId, peg.siti, { ketercapaianProgja: 100, kuesioner: 75 }, admin);
+  await db.kedisiplinan.create({ data: { pegawaiId: peg.siti, periodeId, hariKerja: 20, hadirTepatWaktu: 18 } });
 });
 
 describe("perhitungan periode terbuka", () => {
@@ -107,8 +108,9 @@ describe("perhitungan periode terbuka", () => {
     const [siti] = await nilaiPeriode(await periode(), peg.siti);
     expect(siti).toMatchObject({
       nilaiPendidikan: 80, nilaiPelatihan: 230, nilaiSertifikasi: 90, nilaiOrganisasi: 150,
-      nilaiKompetensi: 114.44, nilaiKinerja: 87.5, total: 98.5, potensi: 97.22,
-      predikat: "SANGAT_BAIK", tingkatPotensi: "SANGAT_BAIK", tingkatKinerja: "SANGAT_TINGGI",
+      // Kompetensi = (11,5 + 9 + 0 + 7,5) x 25%; total = 12 + 1,75 + 35 + 18 (rumus yang sama dengan Rekap Nilai)
+      nilaiKompetensi: 7, nilaiKinerja: 87.5, nilaiKedisiplinan: 90, total: 66.75, potensi: 43.5,
+      predikat: "BAIK", tingkatPotensi: "KURANG", tingkatKinerja: "SANGAT_TINGGI",
     });
   });
 
@@ -121,9 +123,9 @@ describe("perhitungan periode terbuka", () => {
     expect(() => konfigurasiSchema.parse({ ...konfigurasi, bobotPrestasi: "20" })).toThrow("Bobot Kompetensi");
   });
 
-  it("bobot yang diubah Kepegawaian langsung berlaku; total dibatasi 100", async () => {
-    await simpanKonfigurasi(konfigurasiSchema.parse({ ...konfigurasi, bobotPelatihan: "15", bobotSertifikasi: "10" }), admin);
-    expect((await nilaiPeriode(await periode(), peg.siti))[0]).toMatchObject({ nilaiPelatihan: 230, total: 100 });
+  it("bobot yang diubah Kepegawaian langsung berlaku", async () => {
+    await simpanKonfigurasi(konfigurasiSchema.parse({ ...konfigurasi, bobotPelatihan: "10", bobotSertifikasi: "5" }), admin);
+    expect((await nilaiPeriode(await periode(), peg.siti))[0]).toMatchObject({ nilaiPelatihan: 230, total: 67.19 }); // subtotal (23 + 4,5 + 0 + 7,5) = 35 x 25% x 25% + 12 + 35 + 18
     expect(await db.konfigurasiPenilaian.count({ where: { aktif: true } })).toBe(1);
     await simpanKonfigurasi(konfigurasiSchema.parse(konfigurasi), admin);
   });
@@ -156,10 +158,11 @@ describe("tutup periode", () => {
     await expect(tutupPeriode(periodeId, admin)).resolves.toMatchObject({ jumlah: 2 });
     expect(await periode()).toMatchObject({ ditutup: true, aktif: false });
     const h = await db.hasilPenilaian.findFirstOrThrow({ where: { pegawaiId: peg.siti } });
-    expect(h.total.toNumber()).toBe(98.5);
+    expect(h.total.toNumber()).toBe(66.75);
     expect((await db.hasilPenilaian.findFirstOrThrow({ where: { pegawaiId: peg.budi } })).nilaiPelatihan.toNumber()).toBe(1200);
-    expect(h.kategoriTalenta).toBe("SANGAT_TINGGI");
-    expect(h.konfigurasiSnapshot).toMatchObject({ bobot: { pelatihan: 10 }, skor: { pendidikan: { S1: 80 } } });
+    expect(h.kategoriTalenta).toBe("SEDANG");
+    expect(h.nilaiKedisiplinan.toNumber()).toBe(90);
+    expect(h.konfigurasiSnapshot).toMatchObject({ bobot: { pelatihan: 5, kedisiplinan: 20 }, skor: { pendidikan: { S1: 80 } } });
     expect(await db.auditLog.count({ where: { aksi: "PERIODE_TUTUP" } })).toBe(1);
   });
 
@@ -168,7 +171,7 @@ describe("tutup periode", () => {
     await db.organisasi.deleteMany({});
     await ubahStatus(peg.budi, "NONAKTIF", admin);
     const rows = await nilaiPeriode(await periode());
-    expect(rows.map((r) => [r.nama, r.total])).toEqual([["budi", expect.any(Number)], ["siti", 98.5]]);
+    expect(rows.map((r) => [r.nama, r.total])).toEqual([["budi", expect.any(Number)], ["siti", 66.75]]);
     await expect(simpanKinerja(periodeId, peg.siti, { ketercapaianProgja: 0, kuesioner: 0 }, admin)).rejects.toThrow("sudah ditutup");
     await expect(tutupPeriode(periodeId, admin)).rejects.toThrow("sudah ditutup");
     await expect(aktifkanPeriode(periodeId, admin)).rejects.toThrow("sudah ditutup");

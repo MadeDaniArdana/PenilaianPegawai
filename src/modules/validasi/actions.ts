@@ -27,12 +27,14 @@ export async function simpanRekamAction(slug: string, id: string | null, form: F
   return selesai(() => {
     const def = cariJenis(slugSah.parse(slug))!;
     const berkas = form.get("berkas");
+    const transkrip = form.get("berkasTranskrip");
     return simpanRekam(a, {
       slug: def.slug,
       id: id ? uuid.parse(id) : null,
       nilai: Object.fromEntries(def.isian.map((f) => [f.name, String(form.get(f.name) ?? "")])),
       aksi: z.enum(["simpan", "kirim", "terima"]).parse(form.get("aksi")),
       berkas: berkas instanceof File ? berkas : null,
+      berkasTranskrip: transkrip instanceof File ? transkrip : null,
       peserta: z.array(uuid).max(500).parse(form.getAll("peserta")),
     });
   });

@@ -16,7 +16,7 @@ export const { auth, signIn, signOut } = NextAuth({
       async authorize(c) {
         const password = String(c?.password ?? "");
         const user = await cariAkun(String(c?.identitas ?? ""));
-        if (!user || !user.aktif || user.pegawai?.dihapusPada) return null;
+        if (!user || !user.aktif || user.pegawai?.dihapusPada || user.satpam?.dihapusPada) return null;
         if (!(await cocokSandi(user.passwordHash, password))) return null;
         await db.user.update({ where: { id: user.id }, data: { terakhirLogin: new Date() } });
         return { id: user.id, sidik: sidikSandi(user.passwordHash) };

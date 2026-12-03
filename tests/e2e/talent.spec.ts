@@ -22,15 +22,19 @@ test("ekspor berkop, laporan, dan matriks talent pool", async ({ page }) => {
   await page.goto("/pegawai?status=NONAKTIF");
   const unduhan = page.waitForEvent("download");
   await page.getByRole("link", { name: "Ekspor Excel" }).click();
-  expect((await unduhan).suggestedFilename()).toBe("data-pegawai.xlsx");
+  expect((await unduhan).suggestedFilename()).toBe("Data Pegawai.xlsx");
 
   // Tombol ada di setiap menu Rekam jejak dan Penilaian, dan unduhannya jalan.
-  for (const url of ["/data/pendidikan", "/data/prestasi", "/data/organisasi", "/kinerja", "/penilaian", "/kompetensi", "/rekap"]) {
+  const menu: Record<string, string> = {
+    "/data/pendidikan": "Pendidikan", "/data/prestasi": "Prestasi", "/data/organisasi": "Organisasi", "/kinerja": "Kinerja",
+    "/penilaian": "Evaluasi", "/kompetensi": "Nilai Kompetensi", "/rekap": "Rekap Nilai",
+  };
+  for (const url of Object.keys(menu)) {
     await page.goto(url);
     await expect(page.getByRole("link", { name: "Ekspor PDF" }), url).toBeVisible();
     const berkas = page.waitForEvent("download");
     await page.getByRole("link", { name: "Ekspor Excel" }).click();
-    expect((await berkas).suggestedFilename()).toBe(`data-${url.split("/").pop()}.xlsx`);
+    expect((await berkas).suggestedFilename()).toBe(`${menu[url]}.xlsx`);
   }
 
   // Rekap nilai seperti lembar REKAP_NILAI: Andi total 42,00 pada periode yang sudah ditutup.
@@ -40,20 +44,7 @@ test("ekspor berkop, laporan, dan matriks talent pool", async ({ page }) => {
   await expect(andi).toContainText("Staf TU, FTIK");
   await expect(andi).toContainText("42,00");
 
-  // Tanda tangan: nama mengikuti jabatan, gambar diunggah lewat halaman konfigurasi.
-  await page.goto("/pegawai?q=andi");
-  await page.getByRole("button", { name: "Edit" }).click();
-  await page.getByRole("dialog").getByLabel("Jabatan").fill("Kepala Kepegawaian");
-  await page.getByRole("dialog").getByRole("button", { name: "Simpan" }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.goto("/konfigurasi/tanda-tangan");
-  await page.getByLabel("Gambar tanda tangan Andi E2E").setInputFiles({
-    name: "ttd.png",
-    mimeType: "image/png",
-    buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"),
-  });
-  await page.getByRole("button", { name: "Simpan gambar" }).click();
-  await expect(page.getByRole("img", { name: "Tanda tangan Andi E2E" })).toBeVisible();
+  // Ekspor memuat blok tanda tangan bawaan.
   const berttd = await page.request.get("/api/ekspor/rekap?format=pdf");
   expect(berttd.status()).toBe(200);
 

@@ -47,37 +47,59 @@ export function FormKonfigurasi({
   });
 
   return (
-    <div className="grid max-w-3xl gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Skor dan Bobot</h1>
-      <p className="rounded-lg bg-yellow-50 p-3 text-yellow-900">{DAMPAK}</p>
+    <div className="grid max-w-6xl gap-4">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <h1 className="text-2xl font-semibold tracking-tight">Skor dan Bobot</h1>
+        <p className="text-muted-foreground">
+          Ambang predikat: Cukup mulai {ambang.cukup}, Baik mulai {ambang.baik}, Sangat Baik mulai {ambang.sangatBaik}.
+        </p>
+      </div>
+      <p className="rounded-lg bg-yellow-50 px-3 py-2 text-yellow-900">{DAMPAK}</p>
 
       <form
         noValidate
         onSubmit={handleSubmit(() => setTanya(() => () => simpanKonfigurasiAction(getValues())))}
-        className="grid gap-3"
+        className="kartu grid gap-3 p-4"
       >
-        <h2 className="font-semibold">Bobot</h2>
-        <p className="text-muted-foreground">
-          Nilai tiap komponen = jumlah poin, tanpa batas, lalu dikali bobotnya. Hanya total akhir yang dibatasi 100.
-        </p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {Object.entries(ISIAN_KONFIGURASI).map(([name, label]) => (
-            <Field key={name} id={name} label={label} error={errors[name]?.message as string | undefined}>
-              <Input id={name} inputMode="decimal" className={inputClass} {...register(name)} />
-            </Field>
-          ))}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-semibold">Bobot</h2>
+            <p className="text-muted-foreground">
+              Nilai tiap komponen = jumlah poin, tanpa batas, lalu dikali bobotnya. Hanya total akhir yang dibatasi 100.
+            </p>
+          </div>
+          <Button size="lg">Simpan bobot</Button>
         </div>
-        <Button size="lg" className="justify-self-start">
-          Simpan bobot
-        </Button>
+        {[
+          ["Bobot utama (jumlah 100)", ["bobotPendidikan", "bobotKompetensi", "bobotKinerja", "bobotKedisiplinan"]],
+          ["Rincian bobot kompetensi (jumlah = bobot kompetensi)", ["bobotPelatihan", "bobotSertifikasi", "bobotPrestasi", "bobotOrganisasi"]],
+        ].map(([judul, kunci]) => (
+          <div key={judul as string}>
+            <h3 className="mb-1 text-sm font-medium text-muted-foreground">{judul as string}</h3>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {(kunci as string[]).map((name) => (
+                <Field key={name} id={name} label={ISIAN_KONFIGURASI[name as keyof typeof ISIAN_KONFIGURASI]} error={errors[name]?.message as string | undefined}>
+                  <Input id={name} inputMode="decimal" className={inputClass} {...register(name)} />
+                </Field>
+              ))}
+            </div>
+          </div>
+        ))}
       </form>
 
-      <section className="grid gap-3">
-        <h2 className="font-semibold">Skor referensi</h2>
-        <p className="text-muted-foreground">Skor 0-100. Kosongkan bila belum diberi skor (item tidak dihitung).</p>
-        <div className="grid gap-4 sm:grid-cols-2">
+      <section className="kartu grid gap-3 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-semibold">Skor referensi</h2>
+            <p className="text-muted-foreground">Skor 0-100. Kosongkan bila belum diberi skor (item tidak dihitung).</p>
+          </div>
+          <Button size="lg" onClick={() => setTanya(() => () => simpanSkorAction(nilaiSkor))}>
+            Simpan skor
+          </Button>
+        </div>
+        <div className="gap-3 [column-fill:balance] sm:columns-2 xl:columns-3">
           {(Object.keys(KELOMPOK_SKOR) as Kelompok[]).map((kelompok) => (
-            <fieldset key={kelompok} className="grid content-start gap-1 kartu p-3">
+            <fieldset key={kelompok} className="mb-3 grid break-inside-avoid content-start gap-1 rounded-lg border p-3">
               <legend className="px-1 font-medium">{KELOMPOK_SKOR[kelompok].label}</legend>
               {nilaiSkor.map((s, i) =>
                 s.kelompok !== kelompok ? null : (
@@ -86,7 +108,7 @@ export function FormKonfigurasi({
                     <Input
                       aria-label={`Skor ${KELOMPOK_SKOR[kelompok].label} ${rapi(s.kunci)}`}
                       inputMode="decimal"
-                      className="h-11 w-24 sm:h-9"
+                      className="h-9 w-20"
                       value={s.skor}
                       onChange={(e) => setNilaiSkor((x) => x.map((y, j) => (j === i ? { ...y, skor: e.target.value } : y)))}
                     />
@@ -96,14 +118,7 @@ export function FormKonfigurasi({
             </fieldset>
           ))}
         </div>
-        <Button size="lg" className="justify-self-start" onClick={() => setTanya(() => () => simpanSkorAction(nilaiSkor))}>
-          Simpan skor
-        </Button>
       </section>
-
-      <p className="text-muted-foreground">
-        Ambang predikat: Cukup mulai {ambang.cukup}, Baik mulai {ambang.baik}, Sangat Baik mulai {ambang.sangatBaik}.
-      </p>
 
       {tanya && (
         <Konfirmasi

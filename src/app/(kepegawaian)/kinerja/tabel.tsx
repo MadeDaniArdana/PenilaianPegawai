@@ -9,7 +9,9 @@ import { simpanKinerjaAction } from "@/modules/kinerja/actions";
 
 type Baris = { pegawaiId: string; nama: string; jabatan: string; ketercapaianProgja: string; kuesioner: string };
 
-function BarisKinerja({ periodeId, terkunci, awal }: { periodeId: string; terkunci: boolean; awal: Baris }) {
+type Simpan = typeof simpanKinerjaAction;
+
+function BarisKinerja({ periodeId, terkunci, awal, simpanAksi }: { periodeId: string; terkunci: boolean; awal: Baris; simpanAksi: Simpan }) {
   const [progja, setProgja] = useState(awal.ketercapaianProgja);
   const [kuesioner, setKuesioner] = useState(awal.kuesioner);
   const [tersimpan, setTersimpan] = useState([awal.ketercapaianProgja, awal.kuesioner]);
@@ -19,7 +21,7 @@ function BarisKinerja({ periodeId, terkunci, awal }: { periodeId: string; terkun
 
   const simpan = () =>
     mulai(async () => {
-      const hasil = await simpanKinerjaAction(periodeId, awal.pegawaiId, { ketercapaianProgja: progja, kuesioner });
+      const hasil = await simpanAksi(periodeId, awal.pegawaiId, { ketercapaianProgja: progja, kuesioner });
       if (!hasil.ok) {
         setGalat(Object.values(hasil.errors ?? {}).join(" ") || hasil.pesan);
         return;
@@ -63,7 +65,8 @@ function BarisKinerja({ periodeId, terkunci, awal }: { periodeId: string; terkun
   );
 }
 
-export function TabelKinerja({ periodeId, terkunci, rows }: { periodeId: string; terkunci: boolean; rows: Baris[] }) {
+/** `simpan`: aksi penyimpanan; bawaannya untuk pegawai, Dashboard Satpam memberi aksinya sendiri. */
+export function TabelKinerja({ periodeId, terkunci, rows, simpan = simpanKinerjaAction }: { periodeId: string; terkunci: boolean; rows: Baris[]; simpan?: Simpan }) {
   return (
     <div className="kartu overflow-hidden">
       <Table>
@@ -78,7 +81,7 @@ export function TabelKinerja({ periodeId, terkunci, rows }: { periodeId: string;
         </TableHeader>
         <TableBody>
           {rows.map((r) => (
-            <BarisKinerja key={r.pegawaiId} periodeId={periodeId} terkunci={terkunci} awal={r} />
+            <BarisKinerja key={r.pegawaiId} periodeId={periodeId} terkunci={terkunci} awal={r} simpanAksi={simpan} />
           ))}
           {rows.length === 0 && (
             <TableRow>

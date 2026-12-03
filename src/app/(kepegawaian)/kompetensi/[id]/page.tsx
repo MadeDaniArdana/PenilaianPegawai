@@ -9,6 +9,7 @@ import { requireRole } from "@/lib/rbac";
 import { wajibDinilai } from "@/modules/penilaian/hitung";
 import { angka } from "@/modules/penilaian/label";
 import { itemPeriode, pilihPeriode } from "@/modules/penilaian/queries";
+import { matriksKompetensi } from "@/modules/penilaian/matriks-kompetensi";
 import { rincianKompetensi } from "@/modules/penilaian/rincian";
 
 function Tabel({
@@ -73,6 +74,11 @@ export default async function RincianKompetensi({
   const { items, cfg, salinanLengkap } = await itemPeriode(periode, [pegawai.id]);
   const r = rincianKompetensi(items.get(pegawai.id)!, cfg);
 
+  const matriks = matriksKompetensi(
+    [{ nama: pegawai.nama, jabatan: pegawai.jabatan, unit: pegawai.unitKerja.nama }],
+    [r],
+  );
+
   return (
     <>
       <Link href={`/kompetensi?periode=${periode.id}`} className="mb-2 inline-flex min-h-9 items-center gap-1 text-primary hover:underline">
@@ -90,11 +96,10 @@ export default async function RincianKompetensi({
         </p>
       )}
       <p className="kartu mb-4 border-t-4 border-t-primary p-4">
-        <span className="block text-muted-foreground">Nilai kompetensi</span>
-        <span className="block text-3xl font-semibold">{angka(r.kompetensi)}</span>
+        <span className="block text-muted-foreground">Total Nilai ({matriks.persenAkhir}%)</span>
+        <span className="block text-3xl font-semibold">{angka(matriks.akhirPersen[0])}</span>
         <span className="block text-xs text-muted-foreground">
-          ({r.kelompok.map((k) => `${k.bobot}% × ${angka(k.nilai)}`).join(" + ")}) dibagi {cfg.bobot.kompetensi}%. Dikali{" "}
-          {cfg.bobot.kompetensi}% = {angka((r.kompetensi * cfg.bobot.kompetensi) / 100)} yang masuk ke total.
+          Total Kompetensi {angka(matriks.akhir[0])} × {matriks.persenAkhir}% = {angka(matriks.akhirPersen[0])}
         </span>
       </p>
       <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
@@ -103,10 +108,6 @@ export default async function RincianKompetensi({
             <strong>{angka(k.nilai)} poin</strong> × {k.bobot}% = <strong>{angka((k.nilai * k.bobot) / 100)}</strong>
           </Tabel>
         ))}
-        <Tabel judul="Pendidikan" baris={r.pendidikan.baris}>
-          <strong>{angka(r.pendidikan.nilai)} poin</strong> × {r.pendidikan.bobot}% ={" "}
-          <strong>{angka((r.pendidikan.nilai * r.pendidikan.bobot) / 100)}</strong> (di luar nilai kompetensi)
-        </Tabel>
       </div>
     </>
   );

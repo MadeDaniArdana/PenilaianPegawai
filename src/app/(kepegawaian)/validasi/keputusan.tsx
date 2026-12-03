@@ -15,7 +15,7 @@ export function Keputusan({ slug, id, versi }: { slug: string; id: string; versi
   const putuskan = (keputusan: "terima" | "tolak") =>
     mulai(async () => {
       const hasil = await putuskanAction(slug, id, keputusan, catatan, versi);
-      if (hasil.ok) toast.success(keputusan === "terima" ? "Item diterima." : "Item ditolak.");
+      if (hasil.ok) toast.success(keputusan === "terima" ? "Item diverifikasi." : "Item ditolak.");
       else toast.error(hasil.pesan);
       router.replace("/validasi"); // item berikutnya otomatis terbuka
       router.refresh();

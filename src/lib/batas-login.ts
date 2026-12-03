@@ -15,4 +15,11 @@ export function catatGagal(kunci: string, kini = Date.now()) {
   gagal.set(kunci, c && c.sampai > kini ? { n: c.n + 1, sampai: c.sampai } : { n: 1, sampai: kini + JENDELA_MS });
 }
 
+/**
+ * Kunci per akun, bukan per akun + IP: header x-forwarded-for bisa diisi bebas oleh penyerang, jadi
+ * setiap variasi header dulu dihitung sebagai orang baru dan tebakan sandi tidak pernah terkunci.
+ * Harganya: sandi salah 5x dari mana pun mengunci akun itu 15 menit.
+ */
+export const kunciLogin = (identitas: string) => `akun:${identitas.trim().toLowerCase()}`;
+
 export const hapusGagal = (kunci: string) => void gagal.delete(kunci);

@@ -5,11 +5,14 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm, type Resolver } from "react-hook-form";
 import { toast } from "sonner";
-import { Field, inputClass, selectClass } from "@/components/field";
+import { Field, inputClass } from "@/components/field";
+import { InputTanggal } from "@/components/input-tanggal";
+import { PilihanCari } from "@/components/pilihan-cari";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatUkuran, MAKS_BYTE_BUKTI, pesanTerlaluBesar } from "@/lib/batas-berkas";
+import { slotBukti } from "@/modules/validasi/tipe";
 import { NAMA_KAMPUS } from "@/modules/pelatihan/schema";
 import { simpanRekamAction } from "@/modules/validasi/actions";
 import type { BarisRekam } from "@/modules/validasi/queries";
@@ -30,8 +33,9 @@ type Props = {
 
 export function FormRekam({ def, baris, admin, peserta = [], namaSendiri, tutup }: Props) {
   const router = useRouter();
-  const [berkas, setBerkas] = useState<File | null>(null);
-  const [galatBerkas, setGalatBerkas] = useState<string>();
+  const slot = slotBukti(def);
+  const [berkas, setBerkas] = useState<Record<string, File | null>>({});
+  const [galatBerkas, setGalatBerkas] = useState<Record<string, string | undefined>>({});
   const [dipilih, setDipilih] = useState<string[]>([]);
   const [cari, setCari] = useState("");
   const [galatPeserta, setGalatPeserta] = useState<string>();
@@ -40,6 +44,7 @@ export function FormRekam({ def, baris, admin, peserta = [], namaSendiri, tutup 
     register,
     handleSubmit,
     getValues,
+    watch,
     setValue,
     setError,
     formState: { errors, isSubmitting },
@@ -48,11 +53,11 @@ export function FormRekam({ def, baris, admin, peserta = [], namaSendiri, tutup 
     defaultValues: baris?.nilai ?? Object.fromEntries(def.isian.map((f) => [f.name, ""])),
   });
 
-  function pilihBerkas(f: File | undefined) {
+  function pilihBerkas(field: string, f: File | undefined) {
     if (!f) return;
     const terlaluBesar = f.size > MAKS_BYTE_BUKTI;
-    setGalatBerkas(terlaluBesar ? pesanTerlaluBesar(f.size) : undefined);
-    setBerkas(terlaluBesar ? null : f);
+    setGalatBerkas((g) => ({ ...g, [field]: terlaluBesar ? pesanTerlaluBesar(f.size) : undefined }));
+    setBerkas((b) => ({ ...b, [field]: terlaluBesar ? null : f }));
   }
 
   const kirim = (aksi: Aksi) =>
@@ -60,13 +65,13 @@ export function FormRekam({ def, baris, admin, peserta = [], namaSendiri, tutup 
       const form = new FormData();
       for (const f of def.isian) form.set(f.name, getValues(f.name) ?? "");
       form.set("aksi", aksi);
-      if (berkas) form.set("berkas", berkas);
+      for (const [field, f] of Object.entries(berkas)) if (f) form.set(field, f);
       for (const id of dipilih) form.append("peserta", id);
 
       const hasil = await simpanRekamAction(def.slug, baris?.id ?? null, form);
       if (!hasil.ok) {
         for (const [k, v] of Object.entries(hasil.errors ?? {})) {
-          if (k === "berkas") setGalatBerkas(v);
+          if (slot.some((s) => s.field === k)) setGalatBerkas((g) => ({ ...g, [k]: v }));
           else if (k === "peserta") setGalatPeserta(v);
           else setError(k, { message: v }, { shouldFocus: true });
         }
@@ -84,17 +89,18 @@ export function FormRekam({ def, baris, admin, peserta = [], namaSendiri, tutup 
   const belumKirim = !baris || baris.status === "DRAF" || baris.status === "DITOLAK";
   const utama: Aksi = belumKirim ? "kirim" : "simpan";
   const tampilPeserta = peserta.filter((p) => p.label.toLowerCase().includes(cari.toLowerCase()));
+  const saranLembaga = def.slug === "pelatihan";
 
   return (
-    <Sheet open onOpenChange={(o) => !o && tutup()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-md">
-        <SheetHeader>
-          <SheetTitle>
+    <Dialog open onOpenChange={(o) => !o && tutup()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>
             {baris ? "Ubah" : "Tambah"} {def.label}
-          </SheetTitle>
-          <SheetDescription>Tanggal ditulis dd/mm/yyyy.</SheetDescription>
-        </SheetHeader>
-        <form onSubmit={kirim(utama)} noValidate className="grid gap-4 px-4 pb-4">
+          </DialogTitle>
+          <DialogDescription>Tanggal ditulis dd/mm/yyyy.</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={kirim(utama)} noValidate className="grid gap-4">
           {baris?.catatan && <p className="rounded-lg bg-red-50 p-2 text-red-900">Alasan ditolak: {baris.catatan}</p>}
 
           {!admin && <p>Peserta: {namaSendiri} (otomatis)</p>}
@@ -144,53 +150,66 @@ export function FormRekam({ def, baris, admin, peserta = [], namaSendiri, tutup 
             return (
               <Field key={f.name} id={f.name} label={f.opsional ? `${f.label} (opsional)` : f.label} error={error}>
                 {f.tipe === "pilih" ? (
-                  <select className={selectClass} {...props}>
-                    <option value="">Pilih...</option>
-                    {Object.entries(f.opsi!)
+                  <PilihanCari
+                    label={f.label}
+                    opsi={Object.entries(f.opsi!)
                       .filter(([value]) => admin || !f.opsiPegawai || f.opsiPegawai.includes(value))
-                      .map(([value, label]) => (
-                        <option key={value} value={value}>
-                          {label}
-                        </option>
-                      ))}
-                  </select>
+                      .map(([value, label]) => ({ value, label }))}
+                    {...props}
+                  />
+                ) : f.tipe === "tanggal" ? (
+                  <InputTanggal id={f.name} aria-invalid={!!error} value={watch(f.name) ?? ""} onChange={(v) => setValue(f.name, v, { shouldDirty: true })} />
                 ) : (
                   <Input
                     className={inputClass}
                     inputMode={f.tipe === "angka" ? "numeric" : undefined}
-                    placeholder={f.tipe === "tanggal" ? "dd/mm/yyyy" : undefined}
+                    list={saranLembaga && f.name === "lembaga" ? "saran-lembaga" : undefined}
+                    placeholder={f.name === "lembaga" ? "Pilih saran atau ketik nama lembaga" : undefined}
                     {...props}
                   />
                 )}
               </Field>
             );
           })}
+          {saranLembaga && (
+            <datalist id="saran-lembaga">
+              <option value={NAMA_KAMPUS} />
+            </datalist>
+          )}
 
-          <div className="grid gap-1.5">
-            <label
-              className="grid cursor-pointer gap-1 rounded-lg border-2 border-dashed p-4 text-center focus-within:border-ring"
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                pilihBerkas(e.dataTransfer.files[0]);
-              }}
-            >
-              <span className="font-medium">Bukti {def.buktiWajib ? "(wajib, maks. 5 MB)" : "(opsional, maks. 5 MB)"}</span>
-              <span className="text-muted-foreground">
-                {berkas
-                  ? `${berkas.name} · ${formatUkuran(berkas.size)} (klik untuk ganti)`
-                  : baris?.berkas
-                    ? `Tersimpan: ${baris.berkas.namaAsli} (klik untuk ganti)`
-                    : "Tarik berkas ke sini atau klik untuk memilih"}
-              </span>
-              <input type="file" aria-label="Berkas bukti" className="sr-only" onChange={(e) => pilihBerkas(e.target.files?.[0])} />
-            </label>
-            {galatBerkas && (
-              <p role="alert" className="text-xs text-destructive">
-                {galatBerkas}
-              </p>
-            )}
-          </div>
+          {slot.map((s) => {
+            const tersimpan = baris?.[s.field]?.namaAsli;
+            const dipilih = berkas[s.field];
+            return (
+              <div key={s.field} className="grid gap-1.5">
+                <label
+                  className="grid cursor-pointer gap-1 rounded-lg border-2 border-dashed p-4 text-center focus-within:border-ring"
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    pilihBerkas(s.field, e.dataTransfer.files[0]);
+                  }}
+                >
+                  <span className="font-medium">
+                    {s.label} {def.buktiWajib ? "(wajib, maks. 5 MB)" : "(opsional, maks. 5 MB)"}
+                  </span>
+                  <span className="text-muted-foreground">
+                    {dipilih
+                      ? `${dipilih.name} · ${formatUkuran(dipilih.size)} (klik untuk ganti)`
+                      : tersimpan
+                        ? `Tersimpan: ${tersimpan} (klik untuk ganti)`
+                        : "Tarik berkas ke sini atau klik untuk memilih"}
+                  </span>
+                  <input type="file" aria-label={`Berkas ${s.label.toLowerCase()}`} className="sr-only" onChange={(e) => pilihBerkas(s.field, e.target.files?.[0])} />
+                </label>
+                {galatBerkas[s.field] && (
+                  <p role="alert" className="text-xs text-destructive">
+                    {galatBerkas[s.field]}
+                  </p>
+                )}
+              </div>
+            );
+          })}
 
           <div className="flex flex-wrap justify-end gap-2">
             <Button type="button" variant="ghost" size="lg" onClick={tutup}>
@@ -211,7 +230,7 @@ export function FormRekam({ def, baris, admin, peserta = [], namaSendiri, tutup 
             )}
           </div>
         </form>
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }

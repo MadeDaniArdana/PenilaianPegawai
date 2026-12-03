@@ -28,7 +28,7 @@ describe("peringkat", () => {
 it("rincian kompetensi menjumlah per level dan nilainya sama dengan mesin penilaian", () => {
   const skor = { NASIONAL: 90, LOKAL: 70 };
   const cfg: Konfigurasi = {
-    bobot: { pendidikan: 15, kompetensi: 45, kinerja: 40, pelatihan: 10, sertifikasi: 15, prestasi: 10, organisasi: 10 },
+    bobot: { pendidikan: 15, kompetensi: 25, kinerja: 40, kedisiplinan: 20, pelatihan: 5, sertifikasi: 10, prestasi: 5, organisasi: 5 },
     skor: { pendidikan: { S1: 80 }, levelPelatihan: skor, levelSertifikasi: skor, prestasi: {}, organisasi: { ANGGOTA: 50 } },
     ambang: { cukup: 45, baik: 65, sangatBaik: 85 },
   };
@@ -48,15 +48,37 @@ it("rincian kompetensi menjumlah per level dan nilainya sama dengan mesin penila
 
   const m = matriksKompetensi([{ nama: "A", jabatan: "Staf", unit: "FTIK" }], [r]);
   expect(m.kelompok.map((k) => [k.nama, k.persen, k.jumlah[0].nilai, k.total[0]])).toEqual([
-    ["Pendidikan", 15, 80, 12],
-    ["Pelatihan", 10, 140, 14],
-    ["Sertifikasi Profesi", 15, 90, 13.5],
-    ["Prestasi", 10, 0, 0],
-    ["Organisasi / Kepanitiaan", 10, 50, 5],
+    ["Pelatihan", 5, 140, 7],
+    ["Sertifikasi Profesi", 10, 90, 9],
+    ["Prestasi", 5, 0, 0],
+    ["Organisasi / Kepanitiaan", 5, 50, 2.5],
   ]);
-  // Baris terakhir = pendidikan x bobot + kompetensi x bobot, sama dengan mesin penilaian.
-  expect(m.akhir[0]).toBeCloseTo(12 + (r.kompetensi * 45) / 100, 6);
-  // Baris "NILAI (60%)" seperti di lembar.
-  expect(m.persenAkhir).toBe(60);
-  expect(m.akhirPersen[0]).toBeCloseTo(m.akhir[0] * 0.6, 6);
+  // Total Nilai (25%) = nilai kompetensi mesin penilaian.
+  expect(m.akhirPersen[0]).toBeCloseTo(r.kompetensi, 6);
+  expect(m.pendidikan[0]).toEqual({ nilai: 80, total: 12 });
+  expect(m.persenAkhir).toBe(25);
+  expect(m.akhirPersen[0]).toBeCloseTo(m.akhir[0] * 0.25, 6);
+
+  const contoh = rincianKompetensi(
+    {
+      pendidikan: [{ jenjang: "S3" }, { jenjang: "S1" }, { jenjang: "SMA" }],
+      pelatihan: item.pelatihan.slice(1),
+      prestasi: [{ level: "NASIONAL", hasil: "JUARA" }],
+      organisasi: [{ peran: "BENDAHARA" }],
+    },
+    {
+      ...cfg,
+      skor: {
+        ...cfg.skor,
+        pendidikan: { S3: 100, S1: 80, SMA: 60 },
+        prestasi: { "NASIONAL:JUARA": 80 },
+        organisasi: { BENDAHARA: 70 },
+      },
+    },
+  );
+  const hasil = matriksKompetensi(m.orang, [contoh]);
+  expect(hasil.pendidikan[0]).toEqual({ nilai: 100, total: 15 });
+  expect(hasil.kelompok.map((k) => k.total[0])).toEqual([3.5, 9, 4, 3.5]);
+  expect(hasil.akhir[0]).toBe(20);
+  expect(hasil.akhirPersen[0]).toBeCloseTo(5);
 });

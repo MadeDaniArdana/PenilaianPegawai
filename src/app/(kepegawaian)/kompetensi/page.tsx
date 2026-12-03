@@ -1,13 +1,11 @@
 import { TombolEkspor } from "@/components/tombol-ekspor";
 import Link from "next/link";
-import { Batang } from "@/components/batang";
 import { selectClass } from "@/components/field";
 import { PilihPeriode } from "@/components/pilih-periode";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/rbac";
 import { angka } from "@/modules/penilaian/label";
-import { peringkat } from "@/modules/penilaian/peringkat";
-import { nilaiPeriode, periodeBerdata, pilihPeriode } from "@/modules/penilaian/queries";
+import { matriksKompetensiPeriode, nilaiPeriode, pilihPeriode } from "@/modules/penilaian/queries";
 import { daftarUnit } from "@/modules/unit-kerja/service";
 
 export default async function NilaiKompetensi({
@@ -17,14 +15,19 @@ export default async function NilaiKompetensi({
 }) {
   await requireRole("KEPEGAWAIAN");
   const params = await searchParams;
-  const { periode, pilihan } = await pilihPeriode(params.periode ?? (await periodeBerdata()));
+  const { periode, pilihan } = await pilihPeriode(params.periode);
   if (!periode) return <p>Belum ada periode. Buat di menu Periode.</p>;
   const unit = await daftarUnit();
   const unitDipilih = unit.find((u) => u.id === params.unit);
-  const rows = peringkat(
-    (await nilaiPeriode(periode)).filter((r) => !unitDipilih || r.unitKerjaId === unitDipilih.id),
-    "kompetensi",
-  );
+  const pegawai = (await nilaiPeriode(periode)).filter((r) => !unitDipilih || r.unitKerjaId === unitDipilih.id);
+  const { matriks } = await matriksKompetensiPeriode(periode, pegawai);
+  const rows = pegawai.map((r, i) => ({
+    ...r,
+    subtotal: matriks.kelompok.map((k) => k.total[i]),
+    totalKompetensi: matriks.akhir[i],
+    nilaiAkhir: matriks.akhirPersen[i],
+  }))
+    .sort((a, b) => b.nilaiAkhir - a.nilaiAkhir || a.nama.localeCompare(b.nama, "id"));
 
   return (
     <>
@@ -43,13 +46,13 @@ export default async function NilaiKompetensi({
         </select>
       </PilihPeriode>
       <p className="mb-2 text-muted-foreground">
-        Skala 0-100, dihitung dari data berstatus Diterima. Klik nama untuk melihat rincian per level.
+        Nilai Tenaga Kependidikan menjumlahkan empat subtotal berbobot dari data berstatus Diverifikasi. Klik nama untuk melihat rinciannya.
       </p>
       <div className="kartu overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow>
-              {["No", "Nama", "Jabatan", "Kompetensi", "Pelatihan", "Sertifikasi", "Prestasi", "Organisasi", "Pendidikan"].map((h) => (
+              {["No", "Nama", "Jabatan", "Pelatihan", "Sertifikasi", "Prestasi", "Organisasi", "Nilai Tenaga Kependidikan", `Total Nilai (${matriks.persenAkhir}%)`].map((h) => (
                 <TableHead key={h}>{h}</TableHead>
               ))}
             </TableRow>
@@ -64,14 +67,13 @@ export default async function NilaiKompetensi({
                   </Link>
                 </TableCell>
                 <TableCell className="min-w-40 whitespace-normal">{r.jabatan}</TableCell>
-                <TableCell className="w-56">
-                  <Batang nilai={r.nilaiKompetensi} />
-                </TableCell>
-                {[r.nilaiPelatihan, r.nilaiSertifikasi, r.nilaiPrestasi, r.nilaiOrganisasi, r.nilaiPendidikan].map((n, j) => (
+                {r.subtotal.map((n, j) => (
                   <TableCell key={j} className="tabular-nums">
                     {angka(n)}
                   </TableCell>
                 ))}
+                <TableCell className="tabular-nums">{angka(r.totalKompetensi)}</TableCell>
+                <TableCell className="font-semibold tabular-nums">{angka(r.nilaiAkhir)}</TableCell>
               </TableRow>
             ))}
             {rows.length === 0 && (

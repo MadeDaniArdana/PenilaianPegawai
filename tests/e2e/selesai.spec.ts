@@ -36,11 +36,12 @@ test("kinerja, penilaian, tutup periode, dan nilai saya", async ({ page }) => {
   await page.reload();
   await expect(page.getByLabel("Kuesioner Andi E2E")).toHaveValue("75");
 
-  // Andi: 1 pelatihan lokal diterima (70 poin x 10% = 7) -> kompetensi 15,56; total 7 + 87,5 x 40% = 42,00
+  // Andi: 1 pelatihan lokal diterima (7 poin berbobot). Evaluasi memakai tabel Rekap Nilai:
+  // kompetensi 7 x 45% = 3,15 (x 45% = 1,42); total 1,42 + 87,5 x 40% = 36,42
   await page.goto("/penilaian");
   const andi = page.getByRole("row", { name: /Andi E2E/ });
-  await expect(andi).toContainText("15,56");
-  await expect(andi).toContainText("42,00");
+  await expect(andi).toContainText("3,15");
+  await expect(andi).toContainText("36,42");
   await page.getByRole("button", { name: "Tutup Periode" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Tutup Periode" }).click();
   await expect(page.getByText("Periode ditutup: nilai berikut adalah salinan saat penutupan.")).toBeVisible();

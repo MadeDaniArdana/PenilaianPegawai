@@ -4,12 +4,13 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import type { JenisUnitKerja, KelompokSkor } from "../src/generated/prisma/enums";
 import { hashSandi } from "../src/lib/password";
+import { MIN_SANDI } from "../src/modules/akun/schema";
 
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 
 const level = { INTERNASIONAL: 100, NASIONAL: 90, REGIONAL: 80, LOKAL: 70 };
 const SKOR: Record<KelompokSkor, Record<string, number>> = {
-  PENDIDIKAN: { S3: 100, S2: 90, S1: 80, D3: 70, SMA: 60 }, // D1, D2, D4 menunggu Kepegawaian
+  PENDIDIKAN: { S3: 100, S2: 90, S1: 80, D3: 70, SMA: 60 },
   LEVEL_PELATIHAN: level,
   LEVEL_SERTIFIKASI: level,
   PRESTASI: {
@@ -41,8 +42,18 @@ async function main() {
     skipDuplicates: true,
   });
 
-  // Bobot 15/45/40, plafon 300 (contoh) dan ambang 45/65/85 berasal dari default di schema.
+  // Bobot 15/25/40/20 (pendidikan/kompetensi/kinerja/kedisiplinan), plafon 300 (contoh) dan ambang 45/65/85 berasal dari default di schema.
   if ((await db.konfigurasiPenilaian.count()) === 0) await db.konfigurasiPenilaian.create({ data: {} });
+  // Satpam: bobot kompetensi 10/10/2/2/1 dan skor karate dari bawaan schema/migrasi; skor ditambah bila kosong.
+  if ((await db.konfigurasiSatpam.count()) === 0) await db.konfigurasiSatpam.create({ data: {} });
+  if ((await db.skorSatpam.count()) === 0) {
+    await db.skorSatpam.createMany({
+      data: [
+        ...Object.entries(SKOR.PENDIDIKAN).map(([kunci, skor]) => ({ kelompok: "PENDIDIKAN", kunci, skor })),
+        ...Object.entries({ HITAM: 100, COKLAT: 90, BIRU: 80, HIJAU: 70, KUNING: 60, PUTIH: 50 }).map(([kunci, skor]) => ({ kelompok: "BELA_DIRI", kunci, skor })),
+      ],
+    });
+  }
 
   if ((await db.unitKerja.count()) === 0) {
     await db.unitKerja.createMany({
@@ -67,8 +78,8 @@ async function main() {
   if ((await db.user.count({ where: { peran: "KEPEGAWAIAN" } })) === 0) {
     const email = process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase();
     const sandi = process.env.SEED_ADMIN_PASSWORD;
-    if (!email || !sandi || sandi.length < 10) {
-      throw new Error("Isi SEED_ADMIN_EMAIL dan SEED_ADMIN_PASSWORD (minimal 10 karakter) di .env");
+    if (!email || !sandi || sandi.length < MIN_SANDI) {
+      throw new Error(`Isi SEED_ADMIN_EMAIL dan SEED_ADMIN_PASSWORD (minimal ${MIN_SANDI} karakter) di .env`);
     }
     await db.user.create({ data: { email, passwordHash: await hashSandi(sandi), peran: "KEPEGAWAIAN" } });
     console.log("Akun Kepegawaian awal dibuat.");

@@ -1,9 +1,6 @@
-// Penanda tangan mengikuti jabatan; gambar hanya untuk unduhan Kepegawaian; rekap digabung per tahun.
-import { mkdtemp, rm } from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
+// Penanda tangan mengikuti nama tersimpan / jabatan / bawaan; rekap digabung per tahun.
 import ExcelJS from "exceljs";
-import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { beforeAll, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
@@ -11,18 +8,13 @@ import { buatExcel } from "@/lib/export/excel";
 import { buatPdf } from "@/lib/export/pdf/kop";
 import { db } from "@/lib/db";
 import { susunLaporan } from "@/modules/laporan/service";
-import { penandaLaporan, simpanTtd, ubahJudul } from "@/modules/ttd/service";
+import { penandaLaporan } from "@/modules/ttd/service";
 import { hapusUnit } from "@/modules/unit-kerja/service";
 
-// PNG 1x1 yang sah.
-const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 let admin: string;
 let kepala: string;
-let folder: string;
 
 beforeAll(async () => {
-  folder = await mkdtemp(path.join(os.tmpdir(), "ttd-"));
-  process.env.UPLOAD_DIR = folder;
   if (!new URL(process.env.DATABASE_URL!).pathname.endsWith("_tes")) throw new Error("Hanya untuk database _tes");
   const tabel = await db.$queryRaw<{ tablename: string }[]>`
     SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
@@ -43,42 +35,44 @@ beforeAll(async () => {
     }
   }
 });
-afterAll(() => rm(folder, { recursive: true, force: true }));
 
-it("nama mengikuti jabatan; gambar hanya milik pejabat saat ini", async () => {
-  await expect(simpanTtd(kepala, Buffer.from("<svg/>"), admin)).rejects.toThrow("PNG atau JPG");
-  await simpanTtd(kepala, png, admin);
-  expect((await penandaLaporan()).map((p) => [p.nama, !!p.gambar])).toEqual([["Ibu Kepala", true], [null, false]]);
-  expect(await db.auditLog.count({ where: { aksi: "TTD_SIMPAN" } })).toBe(1);
-
+it("nama mengikuti jabatan; tanpa pegawai yang cocok dipakai nama bawaan", async () => {
+  // Slot ke-4 = Ka. Kepegawaian; lima slot lain tanpa pegawai yang cocok.
+  expect((await penandaLaporan()).map((p) => p.nama)).toEqual([
+    "Dr. Sampurna Dadi Riskiono, S.Kom., M.Eng.",
+    "Dr. H. Mahathir Muhammad, S.E., M.M.",
+    "Dewi Sukmasari, S.E., M.S.A., CA., Ak.",
+    "Ibu Kepala",
+    "Dr. H. M. Nasrullah Yusuf, S.E., M.B.A.",
+    "Hj. Hernaini, SS., M.Pd",
+  ]);
+  // Pejabat berganti: nama ikut jabatan saat ini.
   await db.pegawai.update({ where: { id: kepala }, data: { jabatan: "Staf" } });
   await db.pegawai.updateMany({ where: { nik: "S1" }, data: { jabatan: "Kepala Kepegawaian" } });
-  expect((await penandaLaporan())[0]).toMatchObject({ nama: "Pak Staf", gambar: undefined });
-  await expect(simpanTtd(kepala, png, admin)).rejects.toThrow("bukan penanda tangan");
+  expect((await penandaLaporan())[3]).toMatchObject({ nama: "Pak Staf" });
 });
 
-it("judul jabatan diubah: nama mengikuti judul baru, tercatat di audit", async () => {
-  await expect(ubahJudul("kepegawaian", "  ", admin)).rejects.toThrow("3 sampai 100");
-  await expect(ubahJudul("lain", "Rektor", admin)).rejects.toThrow("tidak dikenal");
-  await ubahJudul("baak", "Staf Kepegawaian", admin);
-  expect((await penandaLaporan())[1]).toMatchObject({ jabatan: "Staf Kepegawaian", nama: "Ibu Kepala" });
-  expect(await db.auditLog.count({ where: { aksi: "TTD_UBAH_JABATAN" } })).toBe(1);
-  await ubahJudul("baak", "Ka. BAAK FTIK", admin);
+it("jabatan dan nama yang tersimpan didahulukan", async () => {
+  await db.penandaTangan.create({ data: { kunci: "rektor", jabatan: "Staf Kepegawaian" } });
+  expect((await penandaLaporan())[4]).toMatchObject({ jabatan: "Staf Kepegawaian", nama: "Ibu Kepala" });
+  await db.penandaTangan.update({ where: { kunci: "rektor" }, data: { jabatan: "Rektor", nama: "Dr. Contoh" } });
+  expect((await penandaLaporan())[4]).toMatchObject({ jabatan: "Rektor", nama: "Dr. Contoh" });
+  await db.penandaTangan.delete({ where: { kunci: "rektor" } });
+  expect((await penandaLaporan())[4].nama).toBe("Dr. H. M. Nasrullah Yusuf, S.E., M.B.A.");
 });
 
-it("rekap: tahun dan semester digabung, tiap semester ada rata-rata, lalu tanda tangan", async () => {
+it("rekap: satu lembar per bagian, tanda tangan hanya di lembar terakhir", async () => {
   const laporan = await susunLaporan("rekap", {});
-  expect(laporan.bagian).toEqual([0]); // satu unit: tanpa rata-rata seluruh unit
-  expect(laporan.ringkasan).toEqual([3, 6]);
+  expect(laporan.seksi?.length).toBeGreaterThan(0);
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load((await buatExcel(laporan)).buffer as ArrayBuffer);
-  const ws = wb.worksheets[0];
-  const gabungan = ws.model.merges as string[];
-  expect(gabungan).toContain("A7:A12"); // satu tahun akademik untuk dua semester beserta rata-ratanya
-  expect(gabungan).toContain("B7:B8");
-  expect(gabungan).toContain("B9:J9"); // label rata-rata
-  expect(ws.getCell("E4").value).toBe("Kualifikasi Pendidikan");
-  expect(ws.getCell("A15").value).toBe("Mengetahui,");
+  expect(wb.worksheets).toHaveLength(laporan.seksi!.length);
+  const punyaTtd = (ws: ExcelJS.Worksheet) => {
+    let ada = false;
+    ws.eachRow((r) => r.eachCell((c) => { if (c.value === "Mengetahui,") ada = true; }));
+    return ada;
+  };
+  wb.worksheets.forEach((ws, i) => expect(punyaTtd(ws), ws.name).toBe(i === wb.worksheets.length - 1));
   expect((await buatPdf(laporan)).subarray(0, 4).toString()).toBe("%PDF");
 });
 

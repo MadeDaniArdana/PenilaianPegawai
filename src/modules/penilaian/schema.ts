@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { JENJANG } from "@/lib/scoring/jenjang";
 import { nilai } from "@/modules/kinerja/schema";
 
 const desimal = (label: string, maks: number) =>
@@ -13,6 +14,7 @@ export const ISIAN_KONFIGURASI = {
   bobotPendidikan: "Bobot Pendidikan (%)",
   bobotKompetensi: "Bobot Kompetensi (%)",
   bobotKinerja: "Bobot Kinerja (%)",
+  bobotKedisiplinan: "Bobot Kedisiplinan (%)",
   bobotPelatihan: "Bobot Pelatihan (%)",
   bobotSertifikasi: "Bobot Sertifikasi (%)",
   bobotPrestasi: "Bobot Prestasi (%)",
@@ -27,15 +29,16 @@ export const konfigurasiSchema = z
     bobotPendidikan: bobot("bobotPendidikan"),
     bobotKompetensi: bobot("bobotKompetensi").refine((n) => n > 0, "Bobot Kompetensi harus lebih dari 0."),
     bobotKinerja: bobot("bobotKinerja"),
+    bobotKedisiplinan: bobot("bobotKedisiplinan"),
     bobotPelatihan: bobot("bobotPelatihan"),
     bobotSertifikasi: bobot("bobotSertifikasi"),
     bobotPrestasi: bobot("bobotPrestasi"),
     bobotOrganisasi: bobot("bobotOrganisasi"),
   })
   // Dibandingkan dalam sen agar 0,1 + 0,2 tidak dianggap beda.
-  .refine((v) => sen(v.bobotPendidikan, v.bobotKompetensi, v.bobotKinerja) === 10000, {
+  .refine((v) => sen(v.bobotPendidikan, v.bobotKompetensi, v.bobotKinerja, v.bobotKedisiplinan) === 10000, {
     path: ["bobotKinerja"],
-    message: "Bobot Pendidikan + Kompetensi + Kinerja harus 100.",
+    message: "Bobot Pendidikan + Kompetensi + Kinerja + Kedisiplinan harus 100.",
   })
   .refine(
     (v) => sen(v.bobotPelatihan, v.bobotSertifikasi, v.bobotPrestasi, v.bobotOrganisasi) === sen(v.bobotKompetensi),
@@ -47,7 +50,7 @@ function sen(...xs: number[]) {
 }
 
 export const KELOMPOK_SKOR = {
-  PENDIDIKAN: { label: "Jenjang pendidikan", kunci: ["S3", "S2", "S1", "D4", "D3", "D2", "D1", "SMA"] },
+  PENDIDIKAN: { label: "Jenjang pendidikan", kunci: Object.keys(JENJANG) },
   LEVEL_PELATIHAN: { label: "Level pelatihan", kunci: ["INTERNASIONAL", "NASIONAL", "REGIONAL", "LOKAL"] },
   LEVEL_SERTIFIKASI: { label: "Level sertifikasi", kunci: ["INTERNASIONAL", "NASIONAL", "REGIONAL", "LOKAL"] },
   PRESTASI: {

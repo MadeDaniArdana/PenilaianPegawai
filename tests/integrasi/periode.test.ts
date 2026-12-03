@@ -7,6 +7,10 @@ import { db } from "@/lib/db";
 import { simpanKinerja } from "@/modules/kinerja/service";
 import { susunLaporan } from "@/modules/laporan/service";
 import { daftarKinerja, itemPeriode, nilaiPeriode } from "@/modules/penilaian/queries";
+import { buatExcel } from "@/lib/export/excel";
+import { buatPdf } from "@/lib/export/pdf/kop";
+import { angka } from "@/modules/penilaian/label";
+import { rekapNilai } from "@/modules/penilaian/rekap";
 import { tutupPeriode } from "@/modules/penilaian/service";
 import { periodeSchema } from "@/modules/periode/schema";
 import { aktifkanPeriode, buatPeriode, hapusPeriode } from "@/modules/periode/service";
@@ -38,6 +42,77 @@ it("tanggal harus di tahun akademik dan tidak tumpang tindih; periode kosong bis
   expect(await db.auditLog.count({ where: { aksi: "PERIODE_HAPUS" } })).toBe(1);
 });
 
+it("Ganjil dan Genap lengkap membuat periode Ganjil/Genap otomatis; ikut hilang bila salah satunya dihapus", async () => {
+  const g = await buatPeriode(isi("2040/2041", "GANJIL", "01/09/2040", "31/12/2040"), admin);
+  expect(await db.periode.count({ where: { semester: "GANJIL_GENAP" } })).toBe(0);
+  const n = await buatPeriode(isi("2040/2041", "GENAP", "01/01/2041", "31/08/2041"), admin);
+  const t = await db.periode.findFirstOrThrow({ where: { tahunAkademik: "2040/2041", semester: "GANJIL_GENAP" } });
+  expect([t.mulai.toISOString().slice(0, 10), t.selesai.toISOString().slice(0, 10)]).toEqual(["2040-09-01", "2041-08-31"]);
+  await hapusPeriode(n.id, admin);
+  await hapusPeriode(g.id, admin);
+  expect(await db.periode.count({ where: { tahunAkademik: "2040/2041" } })).toBe(0);
+});
+
+it("periode Ganjil/Genap = rata-rata Ganjil dan Genap per pegawai, tidak bisa diaktifkan atau diedit", async () => {
+  const g = await buatPeriode(isi("2050/2051", "GANJIL", "01/09/2050", "31/12/2050"), admin);
+  const n = await buatPeriode(isi("2050/2051", "GENAP", "01/01/2051", "31/08/2051"), admin);
+  const t = await db.periode.findFirstOrThrow({ where: { tahunAkademik: "2050/2051", semester: "GANJIL_GENAP" } });
+  await expect(aktifkanPeriode(t.id, admin)).rejects.toThrow("tidak diaktifkan");
+  await expect(hapusPeriode(t.id, admin)).rejects.toThrow("ikut terhapus");
+
+  const a = await orang("Rata", "2000-01-01");
+  await simpanKinerja(g.id, a, { ketercapaianProgja: 60, kuesioner: 60 }, admin);
+  await simpanKinerja(n.id, a, { ketercapaianProgja: 80, kuesioner: 80 }, admin);
+  // Periode tahunan: tabel utama tetap per semester; ringkasan per tendik di tabel kedua.
+  const tahunan = await rekapNilai({ periodeId: t.id });
+  expect(tahunan.tahunan).toBe("2050/2051");
+  expect(tahunan.baris.map((r) => r.semester)).toEqual(["Ganjil", "Genap"]);
+  const [satu, dua] = tahunan.baris;
+  // Rumus Rekap Nilai dan mesin penilaian (Beranda, Talent Pool, penutupan) sama.
+  expect(satu.total).toBeCloseTo((await nilaiPeriode(g))[0].total, 2);
+  expect(tahunan.ringkasan).toHaveLength(1);
+  expect(tahunan.ringkasan[0]).toMatchObject({ nama: "Rata", ganjil: satu.total, genap: dua.total });
+  expect(tahunan.ringkasan[0].jumlah).toBeCloseTo(satu.total + dua.total, 2);
+  expect(tahunan.ringkasan[0].rata).toBeCloseTo((satu.total + dua.total) / 2, 2);
+  expect((await rekapNilai({ periodeId: g.id })).tahunan).toBeNull();
+  // Periode tahunan di Beranda: nilai rata-rata dua semester per pegawai.
+  const nilaiTahun = await nilaiPeriode(t);
+  expect(nilaiTahun).toHaveLength(1);
+  const [totalG, totalN] = [(await nilaiPeriode(g))[0].total, (await nilaiPeriode(n))[0].total];
+  expect(nilaiTahun[0].total).toBeCloseTo((totalG + totalN) / 2, 2);
+  expect(nilaiTahun[0].adaKinerja).toBe(true);
+  // Semua periode: tiap baris hanya sekali (kunci unik), tanpa tabel tahunan.
+  const semua = await rekapNilai({});
+  expect(new Set(semua.baris.map((r) => r.kunci)).size).toBe(semua.baris.length);
+  expect(semua.tahunan).toBeNull();
+  // Rekap: satu bagian per semester + satu bagian gabungan (rata-rata setahun).
+  const laporan = await susunLaporan("rekap", { periode: t.id });
+  expect(laporan.seksi).toHaveLength(3);
+  expect(laporan.seksi![0].subjudul).toBe("Semester Ganjil TA.2050/2051");
+  expect(laporan.seksi![0].kolom).toHaveLength(14);
+  const gab = laporan.seksi![2];
+  expect(gab.subjudul).toBe("Semester Ganjil dan Genap TA.2050/2051 (Rata-rata)");
+  expect(gab.baris[0].slice(0, 5)).toEqual(["1", "Rata", gab.baris[0][2], gab.baris[0][3], angka(satu.total)]);
+  expect(gab.baris[0][5]).toBe(angka(dua.total));
+  expect((await buatPdf(laporan)).subarray(0, 4).toString()).toBe("%PDF");
+  expect((await buatExcel(laporan)).length).toBeGreaterThan(0);
+  expect((await susunLaporan("rekap", { periode: g.id })).seksi).toHaveLength(1);
+
+  // Evaluasi = Rekap Nilai + kolom Kategori.
+  const lapEv = await susunLaporan("penilaian", { periode: t.id });
+  expect(lapEv.seksi![0].kolom.map((k) => k.label).slice(0, -1)).toEqual(laporan.seksi![0].kolom.map((k) => k.label));
+  expect(lapEv.seksi![0].kolom.at(-1)?.label).toBe("Kategori");
+  expect(lapEv.seksi![2].baris[0].at(-1)).toMatch(/^Potensi .+ \/ Kinerja .+$/);
+  expect((await buatPdf(lapEv)).subarray(0, 4).toString()).toBe("%PDF");
+  expect((await buatExcel(lapEv)).length).toBeGreaterThan(0);
+
+  // Bersihkan agar tes berikutnya tidak melihat pegawai dan periode ini.
+  await db.kinerja.deleteMany({});
+  await db.pegawai.delete({ where: { id: a } });
+  await hapusPeriode(n.id, admin);
+  await hapusPeriode(g.id, admin);
+});
+
 it("yang mulai kerja setelah periode tidak diwajibkan; periode tertutup tetap seperti saat ditutup", async () => {
   const p = await buatPeriode(isi("2025/2026", "GANJIL", "01/09/2025", "28/02/2026"), admin);
   await aktifkanPeriode(p.id, admin);
@@ -62,8 +137,8 @@ it("yang mulai kerja setelah periode tidak diwajibkan; periode tertutup tetap se
   expect((await daftarKinerja(tutup)).map((r) => [r.nama, r.jabatan, r.kuesioner])).toEqual([["Lama", "Staf FTIK", "80"]]);
   expect((await nilaiPeriode(tutup)).map((r) => r.nama)).toEqual(["Lama"]);
   // Filter unit mengikuti unit saat ditutup, bukan unit sekarang.
-  const baris = async (u: string) => (await susunLaporan("penilaian", { periode: p.id, unit: u })).baris.map((b) => b[1]);
-  expect(await baris(unit)).toEqual(["", "Lama"]);
+  const baris = async (u: string) => (await susunLaporan("penilaian", { periode: p.id, unit: u })).seksi!.flatMap((sk) => sk.baris.map((b) => b[1]));
+  expect(await baris(unit)).toEqual(["Lama"]);
   expect(await baris(pindah)).toEqual([]);
   const rinci = await itemPeriode(tutup, [lama]);
   expect(rinci.salinanLengkap).toBe(true);

@@ -15,7 +15,7 @@ export async function masuk(page: Page, identitas: string, sandi: string) {
 export async function gantiSandi(page: Page, lama: string, baru: string) {
   await expect(page).toHaveURL(/ganti-sandi/);
   await page.getByLabel("Kata sandi saat ini").fill(lama);
-  await page.getByLabel("Kata sandi baru (minimal 10 karakter)").fill(baru);
+  await page.getByLabel("Kata sandi baru (minimal 8 karakter)").fill(baru);
   await page.getByLabel("Ulangi kata sandi baru").fill(baru);
   await page.getByRole("button", { name: "Simpan kata sandi" }).click();
 }

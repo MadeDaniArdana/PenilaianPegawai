@@ -2,25 +2,28 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { jabatanLengkap } from "@/lib/jabatan";
-import { tingkat } from "@/lib/scoring/engine";
-import { formatTanggal, hariIni } from "@/lib/tanggal";
-import { muatKonfigurasi } from "@/modules/penilaian/hitung";
+import { formatTanggal, hariIni, masaKerja } from "@/lib/tanggal";
 import { matriksKompetensi, type Matriks } from "@/modules/penilaian/matriks-kompetensi";
-import { rincianKompetensi } from "@/modules/penilaian/rincian";
 import { penandaLaporan, type Penanda } from "@/modules/ttd/service";
 import { wherePegawai } from "@/modules/pegawai/queries";
 import { angka, LABEL_KINERJA, LABEL_POTENSI, LABEL_PREDIKAT } from "@/modules/penilaian/label";
 import { peringkat } from "@/modules/penilaian/peringkat";
-import { daftarKinerja, itemPeriode, nilaiPeriode, pilihPeriode, type BarisNilai } from "@/modules/penilaian/queries";
+import { daftarKinerja, matriksKompetensiPeriode, nilaiPeriode, pilihPeriode } from "@/modules/penilaian/queries";
 import { rekapNilai } from "@/modules/penilaian/rekap";
-import { filterSchema, LABEL_STATUS } from "@/modules/pegawai/schema";
+import { filterSchema, LABEL_KETERANGAN, LABEL_STATUS } from "@/modules/pegawai/schema";
 import { barisRekamJejak, KOLOM_REKAM_JEJAK } from "./rekam-jejak";
 import { KATEGORI, pelatihan } from "@/modules/pelatihan/schema";
 import { LABEL_SEMESTER } from "@/modules/periode/schema";
 import { LABEL_JENIS } from "@/modules/unit-kerja/schema";
+import { nilaiKedisiplinan } from "@/lib/scoring/engine";
+import { JENJANG } from "@/lib/scoring/jenjang";
+import { barisRekamJejakSatpam, daftarSatpam, nilaiSatpamPeriode, satpamAktif } from "@/modules/satpam/queries";
+import { LABEL_JABATAN, LABEL_TIM } from "@/modules/satpam/skor";
 import { defJenis } from "@/modules/validasi/jenis";
 import { rekamEkspor, whereRekam } from "@/modules/validasi/queries";
 import { LABEL_LEVEL } from "@/modules/validasi/tipe";
+
+export type Tambahan = { judul: string; kolom: { label: string; lebar: number; span: number }[]; baris: string[][]; bagian: number[] };
 
 export type Laporan = {
   judul: string;
@@ -35,8 +38,19 @@ export type Laporan = {
   ringkasan?: number[];
   /** Nomor baris judul unit kerja (teks di kolom pertama); gabungan sel tidak melewatinya. */
   bagian?: number[];
+  /**
+   * Bila diisi, dokumen terdiri dari beberapa bagian (satu per semester, lalu gabungan Ganjil/Genap). Tiap bagian
+   * memakai kop sendiri dengan `subjudul` sebagai baris ketiga dan tabelnya sendiri; kolom/baris di atas diabaikan.
+   * Blok tanda tangan hanya di akhir bagian terakhir.
+   */
+  seksi?: { subjudul: string; kolom: Laporan["kolom"]; baris: string[][] }[];
   /** Bila diisi, dicetak sebagai matriks per pegawai (kolom dan baris di atas diabaikan). */
   matriks?: Matriks;
+  /**
+   * Tabel-tabel tambahan di bawah tabel utama (ringkasan tahunan, peringkat). `span` = jumlah kolom tabel utama
+   * yang dipakai tiap kolom di Excel (jumlahnya harus sama dengan banyak kolom tabel utama).
+   */
+  tambahan?: Tambahan[];
   /** Tabel yang sangat lebar dicetak di A3. */
   kertas?: "A3";
   /** Kosong = laporan tanpa blok tanda tangan. */
@@ -46,10 +60,9 @@ export type Laporan = {
 export const JENIS_LAPORAN = [
   "pegawai", "pelatihan", "pendidikan", "prestasi", "organisasi",
   "kinerja", "penilaian", "kompetensi", "rekap", "rekam-jejak",
+  "satpam", "satpam-pendidikan", "satpam-rekam-jejak", "satpam-kinerja", "satpam-kedisiplinan", "satpam-kompetensi", "satpam-rekap", "satpam-penilaian",
 ] as const;
 export type JenisLaporan = (typeof JENIS_LAPORAN)[number];
-
-const BERTANDA_TANGAN: JenisLaporan[] = ["rekam-jejak", "kompetensi", "kinerja", "rekap", "penilaian"];
 
 type Isi = Omit<Laporan, "tanggalCetak" | "penanda">;
 
@@ -100,6 +113,7 @@ function perUnit<T>(rows: T[], unit: (r: T) => string, susun: (anggota: T[], uni
 
 async function laporanPegawai(params: Record<string, string>): Promise<Isi> {
   const f = filterSchema.parse(params);
+  let no = 0;
   const rows = await db.pegawai.findMany({
     where: wherePegawai(f),
     include: { unitKerja: true },
@@ -114,11 +128,13 @@ async function laporanPegawai(params: Record<string, string>): Promise<Isi> {
       ["Jabatan", f.jabatan],
       ["Status", f.status && LABEL_STATUS[f.status]],
     ]),
-    kolom: kolom(["No", 4], ["NIK", 12], ["NITK", 11], ["Nama", 24], ["Jabatan", 30], ["Mulai Kerja", 10], ["Email", 24], ["Status", 8]),
+    kolom: kolom(["No", 4], ["NIK", 12], ["NITK", 11], ["Nama", 24], ["Jabatan", 30], ["Mulai Kerja", 10], ["Masa Kerja", 14], ["Email", 24], ["No Telp", 14], ["Keterangan", 11], ["Status", 8]),
+    // Nomor urut berlanjut melewati semua unit kerja (tidak mulai dari 1 lagi tiap unit).
     ...perUnit(rows, (p) => p.unitKerja.nama, (anggota) => ({
-      baris: anggota.map((p, i) => [
-        String(i + 1), p.nik, p.nitk ?? "-", p.nama, jabatanLengkap(p.jabatan, p.unitKerja.nama),
-        formatTanggal(p.mulaiKerja), p.email ?? "-", LABEL_STATUS[p.status],
+      baris: anggota.map((p) => [
+        String(++no), p.nik, p.nitk ?? "-", p.nama, jabatanLengkap(p.jabatan, p.unitKerja.nama),
+        formatTanggal(p.mulaiKerja), masaKerja(p.mulaiKerja), p.email ?? "-", p.telepon ?? "-",
+        p.keterangan ? LABEL_KETERANGAN[p.keterangan] : "-", LABEL_STATUS[p.status],
       ]),
     })),
   };
@@ -188,10 +204,7 @@ async function laporanRekam(slug: "pendidikan" | "prestasi" | "organisasi", para
   };
 }
 
-type JenisNilai = "kinerja" | "penilaian" | "kompetensi";
-
-const total = (r: BarisNilai) => (r.adaKinerja ? angka(r.total) : "-");
-const predikat = (r: BarisNilai) => (r.adaKinerja ? LABEL_PREDIKAT[r.predikat] : "-");
+type JenisNilai = "kinerja" | "kompetensi";
 
 /** Menu kelompok Penilaian: periode, unit, dan urutan sama dengan yang dipilih di halaman. */
 async function laporanNilai(jenis: JenisNilai, params: Record<string, string>): Promise<Isi> {
@@ -217,111 +230,95 @@ async function laporanNilai(jenis: JenisNilai, params: Record<string, string>): 
   }
 
   const semua = (periode ? await nilaiPeriode(periode) : []).filter((r) => !f.unit || r.unitKerjaId === f.unit);
-  const dasar = (r: BarisNilai, i: number) => [String(i + 1), r.nama, r.jabatan];
-  const awal: [string, number][] = [["No", 4], ["Nama", 24], ["Jabatan", 22]];
-
-  if (jenis === "penilaian") {
-    return {
-      judul: "Evaluasi Kinerja",
-      filter: keterangan,
-      kolom: kolom(...awal, ["Pendidikan", 10], ["Kompetensi", 11], ["Kinerja", 9], ["Total", 8], ["Predikat", 12], ["Kategori", 30]),
-      ...perUnit(semua, (r) => r.unitKerja, (anggota) => ({
-        baris: anggota.map((r, i) => [
-          ...dasar(r, i),
-          angka(r.nilaiPendidikan),
-          angka(r.nilaiKompetensi),
-          r.adaKinerja ? angka(r.nilaiKinerja) : "-",
-          total(r),
-          predikat(r),
-          r.adaKinerja ? `Potensi ${LABEL_POTENSI[r.tingkatPotensi]} / Kinerja ${LABEL_KINERJA[r.tingkatKinerja]}` : "-",
-        ]),
-      })),
-    };
-  }
 
   // Susunan seperti lembar "NILAI KOMPETENSI"; per unit kerja, di dalamnya urutan nilai kompetensi.
   const urut = peringkat(semua, "kompetensi").sort((a, b) => a.unitKerja.localeCompare(b.unitKerja, "id"));
-  const rinci = periode ? await itemPeriode(periode, urut.map((r) => r.pegawaiId)) : null;
+  const matriks = periode ? (await matriksKompetensiPeriode(periode, urut)).matriks : matriksKompetensi([], []);
   return {
     judul: "Rekap Nilai Kompetensi Tenaga Kependidikan",
     filter: keterangan,
     kolom: [],
     baris: [],
-    matriks: matriksKompetensi(
-      urut.map((r) => ({ nama: r.nama, jabatan: r.jabatan, unit: r.unitKerja })),
-      urut.map((r) => rincianKompetensi(rinci!.items.get(r.pegawaiId)!, rinci!.cfg)),
-    ),
+    matriks,
   };
 }
 
-/** Susunan seperti lembar "REKAP_NILAI": tahun dan semester digabung, tiap semester ditutup baris rata-rata. */
-async function laporanRekap(params: Record<string, string>): Promise<Isi> {
+/**
+ * Rekap Nilai / Evaluasi. Satu bagian per semester (kop dan tabel sendiri; No menghitung tendik, unit kerja jadi kolom).
+ * Periode Ganjil/Genap menambah satu bagian gabungan (rata-rata setahun) di akhir.
+ */
+async function laporanRekap(params: Record<string, string>, evaluasi = false): Promise<Isi> {
   const f = z.object({ periode: opsional(z.uuid()), unit: opsional(z.uuid()) }).parse(params);
-  const { baris, bobot } = await rekapNilai({ periodeId: f.periode, unitId: f.unit });
-  const { ambang } = await muatKonfigurasi(db);
+  const { baris, bobot, tahunan, ringkasan } = await rekapNilai({ periodeId: f.periode, unitId: f.unit });
   const periode = f.periode ? await db.periode.findUnique({ where: { id: f.periode } }) : null;
-  const predikat = Object.values(LABEL_PREDIKAT);
-
-  /** Per tahun dan semester; tiap semester ditutup rata-ratanya. `anggotaSaja` = tanpa baris orang. */
-  const susun = (daftar: typeof baris, sebutan: string, rerataSaja = false) => {
-    const isi: string[][] = [];
-    const ringkasan: number[] = [];
-    for (const id of new Set(baris.map((r) => r.periodeId))) {
-      const anggota = daftar.filter((r) => r.periodeId === id);
-      if (!anggota.length) continue;
-      const { tahunAkademik, semester } = anggota[0];
-      if (!rerataSaja) {
-        anggota.forEach((r, i) =>
-          isi.push([
-            tahunAkademik, semester, `${i + 1}. ${r.nama}`, r.jabatan,
-            angka(r.pendidikan), angka(r.pendidikanBobot),
-            angka(r.kompetensi), angka(r.kompetensiBobot),
-            angka(r.kinerja), angka(r.kinerjaBobot),
-            angka(r.total), LABEL_PREDIKAT[r.predikat],
-          ]),
-        );
-      }
-      const rata = anggota.reduce((a, r) => a + r.total, 0) / anggota.length;
-      ringkasan.push(isi.length);
-      isi.push([
-        tahunAkademik,
-        `Nilai Rerata ${sebutan} Semester ${semester} TA. ${tahunAkademik}`,
-        "", "", "", "", "", "", "", "",
-        angka(rata), predikat[tingkat(rata, ambang)],
-      ]);
-    }
-    return { baris: isi, ringkasan };
-  };
-
-  const hasil = perUnit(baris, (r) => r.unitKerja, (anggota, unit) => susun(anggota, unit));
-  // Rata-rata seluruh tenaga kependidikan, bila lebih dari satu unit.
-  if (hasil.bagian.length > 1) {
-    const semua = susun(baris, "Tenaga Kependidikan", true);
-    hasil.bagian.push(hasil.baris.length);
-    hasil.baris.push(["Seluruh Unit Kerja", ...Array<string>(11).fill("")]);
-    hasil.ringkasan.push(...semua.ringkasan.map((i) => i + hasil.baris.length));
-    hasil.baris.push(...semua.baris);
-  }
+  const unit = await namaUnit(f.unit);
+  // Jabatan tinggi di atas: Kepala, lalu Wakil/Sekretaris/Koordinator/Ketua, lalu lainnya, Staf paling bawah.
+  const tingkatJabatan = (j: string) => (/^kepala/i.test(j) ? 0 : /^(wakil|sekretaris|koordinator|ketua)/i.test(j) ? 1 : /^staf/i.test(j) ? 3 : 2);
+  const urutUnit = <T extends { unitKerja: string; jabatan: string; nama: string }>(rows: T[]) =>
+    [...rows].sort(
+      (a, b) =>
+        a.unitKerja.localeCompare(b.unitKerja, "id") ||
+        tingkatJabatan(a.jabatan) - tingkatJabatan(b.jabatan) ||
+        a.jabatan.localeCompare(b.jabatan, "id") ||
+        a.nama.localeCompare(b.nama, "id"),
+    );
+  const sufiks = unit ? ` - Unit Kerja: ${unit}` : "";
+  const kategori = (potensi: (typeof baris)[number]["tingkatPotensi"], kinerja: (typeof baris)[number]["tingkatKinerja"]) =>
+    `Potensi ${LABEL_POTENSI[potensi]} / Kinerja ${LABEL_KINERJA[kinerja]}`;
 
   const grup = (nama: string, persen: number) => [
-    { label: "Nilai", lebar: 8, grup: nama },
-    { label: `${persen}%`, lebar: 8, grup: nama },
+    { label: "Nilai", lebar: 10, grup: nama },
+    { label: `${persen}%`, lebar: 9, grup: nama },
   ];
-  return {
-    judul: "Rekapitulasi Penilaian Tenaga Kependidikan",
-    filter: sebut([
-      ["Periode", periode && `${periode.tahunAkademik} ${LABEL_SEMESTER[periode.semester]}`],
-      ["Unit kerja", await namaUnit(f.unit)],
+  const kolomSemester = [
+    ...kolom(["No", 5], ["Nama Tendik", 24], ["Jabatan", 26], ["Unit Kerja", 20]),
+    ...grup("Kualifikasi Pendidikan", bobot.pendidikan),
+    ...grup("Kompetensi", bobot.kompetensi),
+    ...grup("Kinerja", bobot.kinerja),
+    ...grup("Kedisiplinan", bobot.kedisiplinan ?? 0),
+    ...kolom(["Total Nilai", 9], ["Predikat", 12]),
+    ...(evaluasi ? kolom(["Kategori", 32]) : []),
+  ];
+
+  // Satu bagian per periode semester, urutan periode lama -> baru.
+  const seksi: NonNullable<Isi["seksi"]> = [...Map.groupBy(baris, (r) => r.periodeId).values()].map((rows) => ({
+    subjudul: `Semester ${rows[0].semester} TA.${rows[0].tahunAkademik}${sufiks}`,
+    kolom: kolomSemester,
+    baris: urutUnit(rows).map((r, i) => [
+      String(i + 1), r.nama, r.jabatan, r.unitKerja,
+      angka(r.pendidikan), angka(r.pendidikanBobot),
+      angka(r.kompetensi), angka(r.kompetensiBobot),
+      angka(r.kinerja), angka(r.kinerjaBobot),
+      angka(r.kedisiplinan), angka(r.kedisiplinanBobot),
+      angka(r.total), LABEL_PREDIKAT[r.predikat],
+      ...(evaluasi ? [kategori(r.tingkatPotensi, r.tingkatKinerja)] : []),
     ]),
-    kolom: [
-      ...kolom(["Tahun Akademik", 10], ["Semester", 8], ["Nama Tendik", 24], ["Jabatan", 26]),
-      ...grup("Kualifikasi Pendidikan", bobot.pendidikan),
-      ...grup("Kompetensi", bobot.kompetensi),
-      ...grup("Kinerja", bobot.kinerja),
-      ...kolom(["Total Nilai", 9], ["Predikat", 12]),
-    ],
-    ...hasil,
-    gabung: 2,
+  }));
+
+  if (tahunan) {
+    seksi.push({
+      subjudul: `Semester Ganjil dan Genap TA.${tahunan} (Rata-rata)${sufiks}`,
+      kolom: [
+        ...kolom(["No", 5], ["Nama Tendik", 24], ["Jabatan", 26], ["Unit Kerja", 20]),
+        ...kolom([`Total Nilai ${tahunan} Ganjil`, 14], [`Total Nilai ${tahunan} Genap`, 14], [`Total Nilai TA ${tahunan}`, 14], [`Nilai Rata-rata TA ${tahunan}`, 14], ["Predikat", 12]),
+        ...(evaluasi ? kolom(["Kategori", 32]) : []),
+      ],
+      baris: urutUnit(ringkasan).map((r, i) => [
+        String(i + 1), r.nama, r.jabatan, r.unitKerja,
+        r.ganjil === null ? "-" : angka(r.ganjil), r.genap === null ? "-" : angka(r.genap),
+        angka(r.jumlah), angka(r.rata), LABEL_PREDIKAT[r.predikat],
+        ...(evaluasi ? [kategori(r.tingkatPotensi, r.tingkatKinerja)] : []),
+      ]),
+    });
+  }
+  if (!seksi.length) seksi.push({ subjudul: `${periode ? `Semester ${LABEL_SEMESTER[periode.semester]} TA.${periode.tahunAkademik}` : "Semua periode"}${sufiks}`, kolom: kolomSemester, baris: [] });
+
+  return {
+    judul: evaluasi ? "Evaluasi Kinerja Tenaga Kependidikan" : "Rekapitulasi Penilaian Tenaga Kependidikan",
+    filter: sebut([["Periode", periode && `${periode.tahunAkademik} ${LABEL_SEMESTER[periode.semester]}`], ["Unit kerja", unit]]),
+    kolom: [],
+    baris: [],
+    seksi,
   };
 }
 
@@ -341,20 +338,154 @@ async function laporanRekamJejak(params: Record<string, string>): Promise<Isi> {
   };
 }
 
+// ---------- Satpam: susunan sama dengan laporan pegawai; "unit kerja" = tim ----------
+
+const namaTim = (tim: string) => tim.replace("_", " ");
+const filterSatpam = z.object({
+  q: opsional(z.string().trim().max(100)),
+  tim: dari(LABEL_TIM),
+  status: opsional(z.enum(["AKTIF", "NONAKTIF", "RESIGN"])),
+  periode: opsional(z.uuid()),
+});
+const sebutTim = (tim?: string) => (tim ? LABEL_TIM[tim as keyof typeof LABEL_TIM] : undefined);
+
+async function laporanSatpam(jenis: JenisLaporan, params: Record<string, string>): Promise<Isi> {
+  const f = filterSatpam.parse(params);
+  const { periode } = await pilihPeriode(f.periode);
+  const labelPeriode = periode && `${periode.tahunAkademik} ${LABEL_SEMESTER[periode.semester]}`;
+
+  if (jenis === "satpam") {
+    const rows = await daftarSatpam(f);
+    let no = 0;
+    return {
+      judul: "Data Satpam",
+      filter: sebut([["Pencarian", f.q], ["Tim", sebutTim(f.tim)], ["Status", f.status && LABEL_STATUS[f.status]]]),
+      kolom: kolom(["No", 4], ["NIK", 14], ["Nama", 24], ["Jabatan", 14], ["Unit Kerja", 16], ["Mulai Kerja", 11], ["Masa Kerja", 14], ["Email", 24], ["No Telp", 14], ["Status", 8]),
+      ...perUnit(rows, (r) => namaTim(r.tim), (anggota) => ({
+        baris: anggota.map((r) => [String(++no), r.nik, r.nama, LABEL_JABATAN[r.jabatan], r.unitKerja || "-", r.mulaiKerja, r.masaKerja, r.email || "-", r.telepon || "-", LABEL_STATUS[r.status]]),
+      })),
+    };
+  }
+
+  if (jenis === "satpam-pendidikan") {
+    const rows = await db.pendidikanSatpam.findMany({
+      where: { status: "DITERIMA", satpam: { dihapusPada: null, tim: f.tim, nama: f.q ? { contains: f.q, mode: "insensitive" } : undefined } },
+      include: { satpam: true },
+      orderBy: [{ satpam: { nama: "asc" } }, { tahunLulus: "desc" }],
+    });
+    return {
+      judul: "Data Pendidikan Satpam",
+      filter: sebut([["Pencarian", f.q], ["Tim", sebutTim(f.tim)]]),
+      kolom: kolom(["No", 4], ["Nama", 24], ["Jabatan", 14], ["Jenjang", 12], ["Jurusan", 20], ["Institusi", 26], ["Tahun Lulus", 10]),
+      ...perUnit(rows, (r) => namaTim(r.satpam.tim), (anggota) => ({
+        baris: gabungkan(anggota, (r) => r.satpamId, (r) => [r.satpam.nama, LABEL_JABATAN[r.satpam.jabatan]], (r) => [JENJANG[r.jenjang as keyof typeof JENJANG] ?? r.jenjang, r.jurusan, r.institusi, String(r.tahunLulus)]),
+      })),
+      gabung: 3,
+    };
+  }
+
+  if (jenis === "satpam-rekam-jejak") {
+    const rows = await barisRekamJejakSatpam({ q: f.q, tim: f.tim });
+    return {
+      judul: "Rekam Jejak Satpam",
+      filter: sebut([["Pencarian", f.q], ["Tim", sebutTim(f.tim)]]),
+      kolom: [
+        { label: "No", lebar: 4 }, { label: "NIK", lebar: 12 }, { label: "Nama Satpam", lebar: 22 }, { label: "Jabatan", lebar: 12 },
+        { label: "Jurusan", lebar: 18, grup: "Pendidikan" }, { label: "Asal Sekolah/Perguruan Tinggi", lebar: 22, grup: "Pendidikan" },
+        ...["Tes Fisik", "Bela Diri", "Driver", "Azan", "Kelistrikan"].map((label) => ({ label, lebar: 18, grup: "Kompetensi" })),
+      ],
+      ...perUnit(rows, (r) => namaTim(r.tim), (anggota) => ({
+        baris: anggota.map((r, i) => [String(i + 1), r.nik, r.nama, LABEL_JABATAN[r.jabatan], ...r.isi]),
+      })),
+      kertas: "A3",
+    };
+  }
+
+  const ket = sebut([["Periode", labelPeriode], ["Tim", sebutTim(f.tim)]]);
+  if (jenis === "satpam-kinerja" || jenis === "satpam-kedisiplinan") {
+    const [satpam, kinerja, disiplin] = periode
+      ? await Promise.all([satpamAktif(), db.kinerjaSatpam.findMany({ where: { periodeId: periode.id } }), db.kedisiplinanSatpam.findMany({ where: { periodeId: periode.id } })])
+      : [[], [], []];
+    const rows = satpam.filter((x) => !f.tim || x.tim === f.tim);
+    const teks = (n?: { toNumber(): number } | number) => (n === undefined ? "-" : String(typeof n === "number" ? n : n.toNumber()).replace(".", ","));
+    if (jenis === "satpam-kinerja") {
+      return {
+        judul: "Nilai Kinerja Satpam", filter: ket,
+        kolom: kolom(["No", 4], ["Nama", 28], ["Jabatan", 24], ["Ketercapaian Progja", 14], ["Kuesioner", 12]),
+        ...perUnit(rows, (x) => namaTim(x.tim), (anggota) => ({
+          baris: anggota.map((x, i) => {
+            const k = kinerja.find((y) => y.satpamId === x.id);
+            return [String(i + 1), x.nama, LABEL_JABATAN[x.jabatan], teks(k?.ketercapaianProgja), teks(k?.kuesioner)];
+          }),
+        })),
+      };
+    }
+    return {
+      judul: "Kedisiplinan Satpam", filter: ket,
+      kolom: kolom(["No", 4], ["Nama", 28], ["Jabatan", 14], ["Hari Kerja", 10], ["Tepat Waktu", 11], ["Terlambat", 10], ["Tidak Hadir", 11], ["Nilai", 9]),
+      ...perUnit(rows, (x) => namaTim(x.tim), (anggota) => ({
+        baris: anggota.map((x, i) => {
+          const d = disiplin.find((y) => y.satpamId === x.id);
+          return [String(i + 1), x.nama, LABEL_JABATAN[x.jabatan], teks(d?.hariKerja), teks(d?.hadirTepatWaktu), teks(d?.terlambat), teks(d?.tidakHadir), d ? angka(nilaiKedisiplinan(d.hadirTepatWaktu, d.hariKerja)) : "-"];
+        }),
+      })),
+    };
+  }
+
+  const nilai = periode ? (await nilaiSatpamPeriode(periode.id)).filter((x) => !f.tim || x.tim === f.tim) : [];
+  if (jenis === "satpam-kompetensi") {
+    return {
+      judul: "Rekap Nilai Kompetensi Satpam", filter: ket,
+      kolom: kolom(["No", 4], ["Nama", 26], ["Jabatan", 14], ["Tes Fisik", 10], ["Bela Diri", 10], ["Driver", 9], ["Azan", 9], ["Kelistrikan", 11], ["Nilai Kompetensi", 12]),
+      ...perUnit(nilai, (x) => namaTim(x.tim), (anggota) => ({
+        baris: anggota.map((x, i) => [String(i + 1), x.nama, LABEL_JABATAN[x.jabatan], angka(x.fisik.skor), angka(x.beladiri), angka(x.driver), angka(x.adzan), angka(x.kelistrikan), angka(x.kompetensi)]),
+      })),
+    };
+  }
+
+  // Rekap Nilai / Evaluasi: susunan dan kolom sama dengan tendik; Kompetensi berisi rata-rata lima komponen satpam.
+  const ada = nilai.filter((x) => x.adaKinerja).sort((a, b) => namaTim(a.tim).localeCompare(namaTim(b.tim)) || a.jabatan.localeCompare(b.jabatan) || a.nama.localeCompare(b.nama, "id"));
+  const bobot = nilai[0]?.bobot ?? { pendidikan: 0, kompetensi: 0, kinerja: 0, kedisiplinan: 0 };
+  const grup = (nama: string, persen: number) => [{ label: "Nilai", lebar: 10, grup: nama }, { label: `${persen}%`, lebar: 9, grup: nama }];
+  return {
+    judul: jenis === "satpam-penilaian" ? "Evaluasi Kinerja Satpam" : "Rekapitulasi Penilaian Satpam",
+    filter: ket,
+    kolom: [],
+    baris: [],
+    seksi: [{
+      subjudul: `${periode ? `Semester ${LABEL_SEMESTER[periode.semester]} TA.${periode.tahunAkademik}` : "Semua periode"}${f.tim ? ` - ${namaTim(f.tim)}` : ""}`,
+      kolom: [
+        ...kolom(["No", 5], ["Nama Satpam", 24], ["Jabatan", 14], ["Unit Kerja", 20]),
+        ...grup("Kualifikasi Pendidikan", bobot.pendidikan), ...grup("Kompetensi", bobot.kompetensi),
+        ...grup("Kinerja", bobot.kinerja), ...grup("Kedisiplinan", bobot.kedisiplinan ?? 0),
+        ...kolom(["Total Nilai", 9], ["Predikat", 12]),
+      ],
+      baris: ada.map((x, i) => [
+        String(i + 1), x.nama, LABEL_JABATAN[x.jabatan], x.unitKerja,
+        angka(x.pendidikan), angka(x.pendidikanBobot), angka(x.kompetensi), angka(x.kompetensiBobot),
+        angka(x.kinerja), angka(x.kinerjaBobot), angka(x.kedisiplinan), angka(x.kedisiplinanBobot),
+        angka(x.total), LABEL_PREDIKAT[x.predikat],
+      ]),
+    }],
+  };
+}
+
 export async function susunLaporan(jenis: JenisLaporan, params: Record<string, string>, pegawaiId?: string): Promise<Laporan> {
   const isi =
-    jenis === "pegawai"
+    jenis.startsWith("satpam")
+      ? await laporanSatpam(jenis, params)
+      : jenis === "pegawai"
       ? await laporanPegawai(params)
       : jenis === "pelatihan"
         ? await laporanPelatihan(params, pegawaiId)
         : jenis === "pendidikan" || jenis === "prestasi" || jenis === "organisasi"
           ? await laporanRekam(jenis, params)
-          : jenis === "rekap"
-            ? await laporanRekap(params)
+          : jenis === "rekap" || jenis === "penilaian"
+            ? await laporanRekap(params, jenis === "penilaian")
             : jenis === "rekam-jejak"
               ? await laporanRekamJejak(params)
-              : await laporanNilai(jenis, params);
-  // pegawaiId terisi = unduhan oleh pegawai: tidak pernah memuat tanda tangan.
-  const penanda = !pegawaiId && BERTANDA_TANGAN.includes(jenis) ? await penandaLaporan() : [];
+              : await laporanNilai(jenis as JenisNilai, params);
+  // Semua ekspor memuat blok tanda tangan tanpa gambar.
+  const penanda = await penandaLaporan();
   return { ...isi, tanggalCetak: formatTanggal(hariIni()), penanda };
 }

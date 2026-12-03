@@ -15,6 +15,22 @@ export function parseTanggal(teks: string): Date | null {
   return valid ? d : null;
 }
 
+/** Selisih mulai -> sekarang, mis. "2 tahun 3 bulan". Keduanya tengah malam UTC. */
+export function masaKerja(mulai: Date, sekarang: Date = hariIni()): string {
+  let bulan = (sekarang.getUTCFullYear() - mulai.getUTCFullYear()) * 12 + sekarang.getUTCMonth() - mulai.getUTCMonth();
+  if (sekarang.getUTCDate() < mulai.getUTCDate()) bulan--;
+  if (bulan < 0) return "-";
+  const [t, b] = [Math.floor(bulan / 12), bulan % 12];
+  return [t && `${t} tahun`, (b || !t) && `${b} bulan`].filter(Boolean).join(" ");
+}
+
+/** Usia penuh dalam tahun pada tanggal `sekarang`. */
+export function usia(lahir: Date, sekarang: Date = hariIni()): number {
+  let t = sekarang.getUTCFullYear() - lahir.getUTCFullYear();
+  if (sekarang.getUTCMonth() < lahir.getUTCMonth() || (sekarang.getUTCMonth() === lahir.getUTCMonth() && sekarang.getUTCDate() < lahir.getUTCDate())) t--;
+  return t;
+}
+
 /** Hari ini menurut Asia/Jakarta, sebagai tengah malam UTC. */
 export function hariIni(sekarang = new Date()): Date {
   const iso = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(sekarang);

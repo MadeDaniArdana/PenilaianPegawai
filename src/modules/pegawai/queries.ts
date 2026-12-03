@@ -1,7 +1,7 @@
 import { jabatanLengkap } from "@/lib/jabatan";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
-import { formatTanggal } from "@/lib/tanggal";
+import { formatTanggal, hariIni, masaKerja, usia } from "@/lib/tanggal";
 import type { Filter } from "./schema";
 
 export const PER_HALAMAN = 25;
@@ -30,10 +30,11 @@ export async function daftarPegawai(f: Filter) {
       where,
       orderBy: [orderBy, { id: "asc" }],
       include: { unitKerja: true },
-      skip: (f.hal - 1) * PER_HALAMAN,
-      take: PER_HALAMAN,
+      skip: (f.hal - 1) * f.per,
+      take: f.per,
     }),
   ]);
+  const sekarang = hariIni();
   return {
     total,
     rows: rows.map((p) => ({
@@ -44,8 +45,13 @@ export async function daftarPegawai(f: Filter) {
       jabatan: p.jabatan,
       jabatanTampil: jabatanLengkap(p.jabatan, p.unitKerja.nama),
       unitKerjaId: p.unitKerjaId,
+      tanggalLahir: p.tanggalLahir ? formatTanggal(p.tanggalLahir) : "",
+      usia: p.tanggalLahir ? `${usia(p.tanggalLahir, sekarang)} tahun` : "-",
       mulaiKerja: formatTanggal(p.mulaiKerja),
+      masaKerja: masaKerja(p.mulaiKerja, sekarang),
       email: p.email ?? "",
+      telepon: p.telepon ?? "",
+      keterangan: p.keterangan ?? "",
       status: p.status,
     })),
   };

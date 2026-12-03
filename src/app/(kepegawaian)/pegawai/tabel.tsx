@@ -1,14 +1,14 @@
 "use client";
 
 import { flexRender, getCoreRowModel, useReactTable, type ColumnDef } from "@tanstack/react-table";
-import { KeyRound, Pencil, Trash2 } from "lucide-react";
+import { KeyRound, Pencil, Repeat, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { selectClass } from "@/components/field";
 import { FormPanel, type Isian } from "@/components/form-panel";
 import { Konfirmasi } from "@/components/konfirmasi";
+import { MenuAksi } from "@/components/menu-aksi";
 import { StatusPegawaiBadge } from "@/components/status-pegawai";
 import { TombolEkspor } from "@/components/tombol-ekspor";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ import type { Hasil } from "@/lib/hasil";
 import { resetSandiAction } from "@/modules/akun/actions";
 import { hapusPegawaiAction, tambahPegawaiAction, ubahPegawaiAction, ubahStatusAction } from "@/modules/pegawai/actions";
 import type { BarisPegawai } from "@/modules/pegawai/queries";
-import { LABEL_STATUS, pegawaiSchema, STATUS, type PegawaiInput } from "@/modules/pegawai/schema";
+import { KETERANGAN, LABEL_KETERANGAN, LABEL_STATUS, pegawaiSchema, STATUS, type PegawaiInput } from "@/modules/pegawai/schema";
 
 type Dialognya =
   | { jenis: "tambah" }
@@ -33,6 +33,7 @@ type Props = {
   total: number;
   awalNomor: number;
   unit: { value: string; label: string }[];
+  jabatan: string[];
   sort: string;
   arah: "asc" | "desc";
   query: string;
@@ -43,12 +44,16 @@ const KOLOM: { id: keyof BarisPegawai; label: string }[] = [
   { id: "nitk", label: "NITK" },
   { id: "nama", label: "Nama" },
   { id: "jabatan", label: "Jabatan" },
+  { id: "usia", label: "Usia" },
   { id: "mulaiKerja", label: "Mulai Kerja" },
+  { id: "masaKerja", label: "Masa Kerja" },
   { id: "email", label: "Email" },
+  { id: "telepon", label: "No Telp" },
+  { id: "keterangan", label: "Keterangan" },
   { id: "status", label: "Status" },
 ];
 
-export function TabelPegawai({ filter, rows, total, awalNomor, unit, sort, arah, query }: Props) {
+export function TabelPegawai({ filter, rows, total, awalNomor, unit, jabatan, sort, arah, query }: Props) {
   const router = useRouter();
   const [dialog, setDialog] = useState<Dialognya>(null);
   const tutup = () => setDialog(null);
@@ -67,35 +72,25 @@ export function TabelPegawai({ filter, rows, total, awalNomor, unit, sort, arah,
       id: k.id,
       header: k.label,
       cell: ({ row: { original: p } }) =>
-        k.id === "status" ? <StatusPegawaiBadge status={p.status} /> : k.id === "jabatan" ? p.jabatanTampil : p[k.id] || "-",
+        k.id === "status" ? <StatusPegawaiBadge status={p.status} /> : k.id === "jabatan" ? p.jabatanTampil : k.id === "keterangan" ? LABEL_KETERANGAN[p.keterangan as keyof typeof LABEL_KETERANGAN] ?? "-" : p[k.id] || "-",
     })),
     {
       id: "aksi",
       header: "Aksi",
       cell: ({ row: { original: p } }) => (
-        <div className="flex items-center gap-1">
-          <Button variant="outline" size="icon-lg" aria-label="Edit" title="Edit" onClick={() => setDialog({ jenis: "edit", row: p })}>
-            <Pencil aria-hidden />
-          </Button>
-          <select
-            aria-label={`Ubah status ${p.nama}`}
-            className={`${selectClass} w-28`}
-            value={p.status}
-            onChange={(e) => setDialog({ jenis: "status", row: p, status: e.target.value as BarisPegawai["status"] })}
-          >
-            {STATUS.map((s) => (
-              <option key={s} value={s}>
-                {LABEL_STATUS[s]}
-              </option>
-            ))}
-          </select>
-          <Button variant="outline" size="icon-lg" aria-label="Reset sandi" title="Reset sandi" onClick={() => setDialog({ jenis: "reset", row: p })}>
-            <KeyRound aria-hidden />
-          </Button>
-          <Button variant="destructive" size="icon-lg" aria-label="Hapus" title="Hapus" onClick={() => setDialog({ jenis: "hapus", row: p })}>
-            <Trash2 aria-hidden />
-          </Button>
-        </div>
+        <MenuAksi
+          label={`Aksi untuk ${p.nama}`}
+          item={[
+            { label: "Edit", ikon: <Pencil aria-hidden className="size-4" />, onPilih: () => setDialog({ jenis: "edit", row: p }) },
+            ...STATUS.filter((st) => st !== p.status).map((st) => ({
+              label: `Ubah status: ${LABEL_STATUS[st]}`,
+              ikon: <Repeat aria-hidden className="size-4" />,
+              onPilih: () => setDialog({ jenis: "status", row: p, status: st }),
+            })),
+            { label: "Reset sandi", ikon: <KeyRound aria-hidden className="size-4" />, onPilih: () => setDialog({ jenis: "reset", row: p }), pemisah: true },
+            { label: "Hapus", ikon: <Trash2 aria-hidden className="size-4" />, onPilih: () => setDialog({ jenis: "hapus", row: p }), berbahaya: true },
+          ]}
+        />
       ),
     },
   ];
@@ -116,13 +111,16 @@ export function TabelPegawai({ filter, rows, total, awalNomor, unit, sort, arah,
     { name: "nik", label: "NIK", readOnly: dialog?.jenis === "edit" },
     { name: "nitk", label: "NITK (opsional)" },
     { name: "nama", label: "Nama lengkap dan gelar" },
-    { name: "jabatan", label: "Jabatan", placeholder: "mis. Ka. Tata Usaha, FTIK" },
+    { name: "jabatan", label: "Jabatan", bolehBaru: true, options: [...new Set(["Kepala Bagian", "Kepala Tata Usaha", "Staff", ...jabatan])].map((j) => ({ value: j, label: j })) },
     { name: "unitKerjaId", label: "Unit Kerja", options: unit },
-    { name: "mulaiKerja", label: "Mulai Kerja", placeholder: "dd/mm/yyyy" },
-    { name: "email", label: "Email (opsional)" },
+    { name: "tanggalLahir", label: "Tanggal Lahir (opsional)", tanggal: true },
+    { name: "mulaiKerja", label: "Mulai Kerja", tanggal: true },
+    { name: "email", label: "Email" },
+    { name: "telepon", label: "No Telp (opsional)" },
+    { name: "keterangan", label: "Keterangan", options: KETERANGAN.map((k) => ({ value: k, label: LABEL_KETERANGAN[k] })) },
     { name: "status", label: "Status", options: STATUS.map((s) => ({ value: s, label: LABEL_STATUS[s] })) },
   ];
-  const kosong = { nik: "", nitk: "", nama: "", jabatan: "", unitKerjaId: "", mulaiKerja: "", email: "", status: "AKTIF" };
+  const kosong = { nik: "", nitk: "", nama: "", jabatan: "", unitKerjaId: "", tanggalLahir: "", mulaiKerja: "", email: "", telepon: "", keterangan: "", status: "AKTIF" };
 
   return (
     <>
@@ -140,7 +138,7 @@ export function TabelPegawai({ filter, rows, total, awalNomor, unit, sort, arah,
       <p className="mb-2 text-muted-foreground">{total} pegawai ditemukan</p>
 
       <div className="kartu overflow-hidden">
-        <Table>
+        <Table halaman={false}>
           <TableHeader>
             {table.getHeaderGroups().map((g) => (
               <TableRow key={g.id}>
@@ -150,7 +148,7 @@ export function TabelPegawai({ filter, rows, total, awalNomor, unit, sort, arah,
                     aria-sort={sort === h.id ? (arah === "asc" ? "ascending" : "descending") : undefined}
                     className={h.id === "nama" ? "sticky left-0 z-10" : h.id === "aksi" ? "sticky right-0 max-md:static" : undefined}
                   >
-                    {h.id === "no" || h.id === "aksi" ? (
+                    {h.id === "no" || h.id === "aksi" || h.id === "masaKerja" ? (
                       flexRender(h.column.columnDef.header, h.getContext())
                     ) : (
                       <Link href={hrefSortir(h.id)} className="inline-flex min-h-11 items-center gap-1 hover:underline">

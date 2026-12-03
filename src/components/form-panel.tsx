@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import { useForm, type FieldValues, type Resolver } from "react-hook-form";
 import { toast } from "sonner";
 import type { z } from "zod";
-import { Field, inputClass, selectClass } from "@/components/field";
+import { Field, inputClass } from "@/components/field";
+import { InputTanggal } from "@/components/input-tanggal";
+import { PilihanCari } from "@/components/pilihan-cari";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { Hasil } from "@/lib/hasil";
 
 export type Isian = {
@@ -16,7 +18,10 @@ export type Isian = {
   label: string;
   placeholder?: string;
   options?: { value: string; label: string }[];
+  saran?: string[];
   readOnly?: boolean;
+  tanggal?: boolean;
+  bolehBaru?: boolean;
 };
 
 type Props<T> = {
@@ -37,6 +42,8 @@ export function FormPanel<T>({ judul, keterangan, isian, schema, awal, simpan, b
     register,
     handleSubmit,
     getValues,
+    watch,
+    setValue,
     setError,
     formState: { errors, isSubmitting },
   } = useForm<Record<string, string>>({
@@ -59,13 +66,13 @@ export function FormPanel<T>({ judul, keterangan, isian, schema, awal, simpan, b
   });
 
   return (
-    <Sheet open onOpenChange={(o) => !o && tutup()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-md">
-        <SheetHeader>
-          <SheetTitle>{judul}</SheetTitle>
-          <SheetDescription>{keterangan ?? "Tanggal ditulis dd/mm/yyyy."}</SheetDescription>
-        </SheetHeader>
-        <form onSubmit={kirim} noValidate className="grid gap-4 px-4 pb-4">
+    <Dialog open onOpenChange={(o) => !o && tutup()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{judul}</DialogTitle>
+          <DialogDescription>{keterangan ?? "Klik kolom tanggal untuk memilih dari kalender."}</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={kirim} noValidate className="grid gap-4">
           {isian.map((f) => {
             const error = errors[f.name]?.message as string | undefined;
             const props = {
@@ -77,16 +84,18 @@ export function FormPanel<T>({ judul, keterangan, isian, schema, awal, simpan, b
             return (
               <Field key={f.name} id={f.name} label={f.label} error={error}>
                 {f.options ? (
-                  <select className={selectClass} {...props}>
-                    <option value="">Pilih...</option>
-                    {f.options.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </select>
+                  <PilihanCari label={f.label} opsi={f.options} bolehBaru={f.bolehBaru} {...props} />
+                ) : f.tanggal ? (
+                  <InputTanggal id={f.name} aria-invalid={!!error} value={watch(f.name) ?? ""} onChange={(v) => setValue(f.name, v, { shouldDirty: true })} />
                 ) : (
-                  <Input className={inputClass} placeholder={f.placeholder} readOnly={f.readOnly} {...props} />
+                  <>
+                    <Input className={inputClass} placeholder={f.placeholder} readOnly={f.readOnly} list={f.saran?.length ? `${f.name}-saran` : undefined} {...props} />
+                    {!!f.saran?.length && (
+                      <datalist id={`${f.name}-saran`}>
+                        {f.saran.map((s) => <option key={s} value={s} />)}
+                      </datalist>
+                    )}
+                  </>
                 )}
               </Field>
             );
@@ -100,7 +109,7 @@ export function FormPanel<T>({ judul, keterangan, isian, schema, awal, simpan, b
             </Button>
           </div>
         </form>
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }

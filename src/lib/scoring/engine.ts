@@ -1,8 +1,17 @@
 // Fungsi murni, tanpa I/O. Dasarnya Document Pendukung/Schema Database.md, dengan perubahan atas keputusan
-// pemilik (26/11/2026): nilai tiap komponen = JUMLAH poin tanpa batas (termasuk pendidikan, semua
-// jenjang), tanpa plafon; hanya total akhir yang dibatasi 100.
+// pemilik: pendidikan memakai satu jenjang dengan skor tertinggi. Komponen rekam jejak
+// lainnya menjumlahkan poin tanpa batas. Total akhir dibatasi 100.
+// Rumusnya sama dengan menu Nilai Kompetensi, Rekap Nilai, dan Evaluasi.
+import { JENJANG } from "./jenjang";
+
+/** Pengali "Total Nilai" kompetensi: jumlah empat subtotal berbobot x 25%. Dipakai juga oleh menu Nilai Kompetensi. */
+export const PERSEN_KOMPETENSI = 25;
+const dua = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+
 export type Konfigurasi = {
   bobot: { pendidikan: number; kompetensi: number; kinerja: number;
+           /** Tidak ada pada salinan konfigurasi periode yang ditutup sebelum Kedisiplinan ada: dianggap 0. */
+           kedisiplinan?: number;
            pelatihan: number; sertifikasi: number; prestasi: number; organisasi: number };
   skor: {
     pendidikan: Record<string, number>;       // S3: 100, S2: 90, ...
@@ -21,6 +30,11 @@ export type ItemDiterima = {
   organisasi: { peran: string }[];
 };
 
+/** Nilai Kedisiplinan (0-100) = persentase hari kerja yang dihadiri tepat waktu. */
+export function nilaiKedisiplinan(hadirTepatWaktu: number, hariKerja: number) {
+  return hariKerja > 0 ? dua(Math.min(100, (hadirTepatWaktu / hariKerja) * 100)) : 0;
+}
+
 const jumlah = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
 export function tingkat(n: number, a: Konfigurasi["ambang"]): 0 | 1 | 2 | 3 {
@@ -31,11 +45,21 @@ export function hitungPenilaian(
   item: ItemDiterima,
   kinerja: { progja: number; kuesioner: number },
   cfg: Konfigurasi,
+  kedisiplinan = 0,
 ) {
   const s = cfg.skor;
   const b = cfg.bobot;
 
-  const nPendidikan = jumlah(item.pendidikan.map((p) => s.pendidikan[p.jenjang] ?? 0));
+  const jenjangDiterima = new Set(item.pendidikan.map((p) => p.jenjang));
+  let jenjangPendidikan: string | null = null;
+  let nPendidikan = 0;
+  for (const jenjang of Object.keys(JENJANG)) {
+    const skor = s.pendidikan[jenjang];
+    if (jenjangDiterima.has(jenjang) && skor !== undefined && (jenjangPendidikan === null || skor > nPendidikan)) {
+      jenjangPendidikan = jenjang;
+      nPendidikan = skor;
+    }
+  }
 
   const pelatihan = item.pelatihan.filter((p) => p.kategori !== "SERTIFIKASI_KOMPETENSI");
   const sertifikasi = item.pelatihan.filter((p) => p.kategori === "SERTIFIKASI_KOMPETENSI");
@@ -45,13 +69,17 @@ export function hitungPenilaian(
   const nPrestasi = jumlah(item.prestasi.map((p) => s.prestasi[`${p.level}:${p.hasil}`] ?? 0));
   const nOrganisasi = jumlah(item.organisasi.map((o) => s.organisasi[o.peran] ?? 0));
 
-  // Rata-rata berbobot, sehingga nKompetensi x bobot kompetensi = jumlah (poin x bobot) tiap komponen.
-  const nKompetensi =
+  // Nilai kompetensi = jumlah (poin x bobot) keempat komponen x 25%, sama dengan "Total Nilai (25%)" di menu Nilai Kompetensi.
+  const subtotal =
     (b.pelatihan * nPelatihan + b.sertifikasi * nSertifikasi +
-     b.prestasi * nPrestasi + b.organisasi * nOrganisasi) / b.kompetensi;
+     b.prestasi * nPrestasi + b.organisasi * nOrganisasi) / 100;
+  const nKompetensi = (subtotal * PERSEN_KOMPETENSI) / 100;
 
   const nKinerja = (kinerja.progja + kinerja.kuesioner) / 2;
-  const total = Math.min(100, (b.pendidikan * nPendidikan + b.kompetensi * nKompetensi + b.kinerja * nKinerja) / 100);
+  // Tiap komponen (pendidikan, kompetensi, kinerja, kedisiplinan) dibulatkan ke dua desimal sebelum dijumlahkan, seperti tabel di Rekap Nilai dan Evaluasi.
+  const total = dua(
+    Math.min(100, dua((b.pendidikan * nPendidikan) / 100) + dua((b.kompetensi * nKompetensi) / 100) + dua((b.kinerja * nKinerja) / 100) + dua(((b.kedisiplinan ?? 0) * kedisiplinan) / 100)),
+  );
   const potensi = (nPendidikan + nKompetensi) / 2;
 
   const idxPotensi = tingkat(potensi, cfg.ambang);
@@ -62,6 +90,6 @@ export function hitungPenilaian(
     jumlahIdx === 3 ? "SEDANG" : jumlahIdx === 4 ? "TINGGI" : "SANGAT_TINGGI";
   const predikat = ["KURANG_BAIK", "CUKUP_BAIK", "BAIK", "SANGAT_BAIK"][tingkat(total, cfg.ambang)];
 
-  return { nPendidikan, nPelatihan, nSertifikasi, nPrestasi, nOrganisasi,
-           nKompetensi, nKinerja, total, potensi, predikat, idxPotensi, idxKinerja, kategoriTalenta };
+  return { jenjangPendidikan, nPendidikan, nPelatihan, nSertifikasi, nPrestasi, nOrganisasi,
+           nKompetensi, nKinerja, nKedisiplinan: kedisiplinan, total, potensi, predikat, idxPotensi, idxKinerja, kategoriTalenta };
 }

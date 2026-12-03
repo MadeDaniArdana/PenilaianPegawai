@@ -85,18 +85,21 @@ beforeAll(async () => {
   ).id;
 });
 
+/** Teks judul: sel pertama yang terisi di baris itu (judul bergeser ke kanan kop surat). */
+const teksBaris = (ws: ExcelJS.Worksheet, baris: number) => String((ws.getRow(baris).values as unknown[]).find(Boolean) ?? "");
+
 describe("ekspor", () => {
   it("Excel: kop tiga baris, header beku berfilter, filter jenis unit dipakai", async () => {
     await masuk(admin);
     const ws = await lembar(await minta("pegawai", "format=xlsx&jenis=UPT_PUSAT"));
-    expect(ws.getCell("A1").text).toContain("Universitas Teknokrat Indonesia");
-    expect(ws.getCell("A2").text).toContain("Data Pegawai");
-    expect(ws.getCell("A3").text).toBe("Filter: Jenis unit: UPT/Pusat");
+    expect(teksBaris(ws, 1)).toBe("DATA PEGAWAI");
+    expect(teksBaris(ws, 2)).toBe("Universitas Teknokrat Indonesia");
+    expect(teksBaris(ws, 3)).toMatch(/^Jenis unit: UPT\/Pusat \(dicetak \d\d\/\d\d\/\d{4}\)$/);
     expect(ws.getCell("B4").text).toBe("NIK");
     // Judul unit di baris 5, 500 pegawai di baris 6-505; data pegawai tidak bertanda tangan.
     expect(ws.getCell("A5").value).toBe("Unit Kerja: PusTik");
     expect(ws.getCell("B505").value).toBeTruthy();
-    expect(ws.rowCount).toBe(505);
+    expect(ws.rowCount).toBeGreaterThan(505); // ditambah blok tanda tangan
     expect(ws.views[0]).toMatchObject({ state: "frozen", ySplit: 4 });
     expect(ws.autoFilter).toBeTruthy();
   });
@@ -130,12 +133,9 @@ describe("ekspor", () => {
     for (const j of jenis) await expect(minta(j, "format=xlsx")).rejects.toThrow("NOT_FOUND");
   }, 120_000); // rekam jejak 1.000 pegawai uji berhalaman banyak
 
-  it("tanda tangan hanya di rekam jejak pegawai, kinerja, evaluasi, kompetensi, dan rekap", async () => {
-    for (const j of ["rekam-jejak", "kinerja", "penilaian", "kompetensi", "rekap"] as const) {
-      expect((await susunLaporan(j, {})).penanda, j).toHaveLength(2);
-    }
-    for (const j of ["pegawai", "pelatihan", "pendidikan", "prestasi", "organisasi"] as const) {
-      expect((await susunLaporan(j, {})).penanda, j).toHaveLength(0);
+  it("semua ekspor memuat enam penanda tanda tangan", async () => {
+    for (const j of ["rekam-jejak", "kinerja", "penilaian", "kompetensi", "rekap", "pegawai", "pelatihan", "pendidikan", "prestasi", "organisasi"] as const) {
+      expect((await susunLaporan(j, {})).penanda, j).toHaveLength(6);
     }
   });
 
@@ -148,6 +148,18 @@ describe("ekspor", () => {
     expect(isi("Sertifikasi Profesi", "Skema")).toBe("1. Sertifikasi A (2026)");
     expect(isi("Pelatihan", "Lokal")).toBe("-");
     expect(baris[1].join()).not.toContain("Belum divalidasi");
+  });
+
+  it("rekap: satu bagian per semester, No menghitung tendik, Unit Kerja jadi kolom", async () => {
+    const { seksi } = await susunLaporan("rekap", {});
+    expect(seksi?.length).toBeGreaterThan(0);
+    for (const sk of seksi!) {
+      const labels = sk.kolom.map((c) => c.label);
+      expect(labels).not.toContain("Tahun Akademik");
+      expect(labels).not.toContain("Semester");
+      expect(labels.slice(0, 4)).toEqual(["No", "Nama Tendik", "Jabatan", "Unit Kerja"]);
+      sk.baris.forEach((b, i) => expect(b[0]).toBe(String(i + 1)));
+    }
   });
 
   it("teks yang mirip rumus tetap teks di Excel", async () => {
@@ -166,6 +178,8 @@ describe("ekspor", () => {
       expect(Date.now() - mulai).toBeLessThan(10_000);
       expect(isi.subarray(0, 4).toString("latin1")).toBe(format === "pdf" ? "%PDF" : "PK\u0003\u0004");
       expect(res.headers.get("content-disposition")).toContain("attachment");
+      // Nama berkas = nama menu.
+      expect(res.headers.get("content-disposition")).toContain(`filename*=UTF-8''Data%20Pegawai.${format}`);
     }
   });
 
@@ -180,7 +194,7 @@ describe("ekspor", () => {
     await masuk(pegawaiUser);
     const ws = await lembar(await minta("pelatihan", `format=xlsx&pegawaiId=${id[999]}&q=Sertifikasi`));
     expect(ws.getCell("B6").value).toBeFalsy(); // satu baris data saja
-    expect(ws.getImages()).toHaveLength(0); // unduhan pegawai tanpa gambar tanda tangan
+    expect(ws.getImages()).toHaveLength(1); // hanya kop surat; unduhan pegawai tanpa gambar tanda tangan
     expect(ws.getCell("H5").text).toBe("Pegawai 0000");
     await expect(minta("pegawai", "format=xlsx")).rejects.toThrow("NOT_FOUND");
     await expect(minta("rahasia", "format=xlsx")).rejects.toThrow("NOT_FOUND");

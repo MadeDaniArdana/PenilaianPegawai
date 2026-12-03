@@ -1,11 +1,10 @@
 "use server";
 
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AuthError } from "next-auth";
 import { z } from "zod";
 import { signIn, signOut } from "@/lib/auth";
-import { catatGagal, hapusGagal, terkunci } from "@/lib/batas-login";
+import { catatGagal, hapusGagal, kunciLogin, terkunci } from "@/lib/batas-login";
 import { jalankan } from "@/lib/hasil";
 import { requireRole, requireSesi } from "@/lib/rbac";
 import { gantiSandiSchema } from "./schema";
@@ -16,7 +15,8 @@ export type StateForm = { identitas?: string; pesan?: string; errors?: Record<st
 export async function masukAction(_: StateForm, form: FormData): Promise<StateForm> {
   const identitas = String(form.get("identitas") ?? "").trim();
   const password = String(form.get("password") ?? "");
-  const kunci = `${identitas.toLowerCase()}|${(await headers()).get("x-forwarded-for") ?? "-"}`;
+  // Hanya dipakai akun Kepegawaian; pegawai selalu ke halaman pegawai.
+  const kunci = kunciLogin(identitas);
   if (terkunci(kunci)) return { identitas, pesan: "Terlalu banyak percobaan. Coba lagi dalam 15 menit." };
 
   try {

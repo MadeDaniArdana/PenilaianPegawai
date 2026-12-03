@@ -1,9 +1,10 @@
-import Link from "next/link";
+import { KendaliHalamanUrl } from "@/components/paginasi";
 import { inputClass, selectClass } from "@/components/field";
+import { FormFilter } from "@/components/form-filter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { requireRole } from "@/lib/rbac";
-import { daftarJabatan, daftarPegawai, PER_HALAMAN } from "@/modules/pegawai/queries";
+import { daftarJabatan, daftarPegawai } from "@/modules/pegawai/queries";
 import { filterSchema, LABEL_STATUS, STATUS } from "@/modules/pegawai/schema";
 import { LABEL_JENIS, JENIS } from "@/modules/unit-kerja/schema";
 import { daftarUnit } from "@/modules/unit-kerja/service";
@@ -19,14 +20,8 @@ export default async function DataPegawai({
   const [{ rows, total }, unit, jabatan] = await Promise.all([daftarPegawai(f), daftarUnit(), daftarJabatan()]);
 
   const query = new URLSearchParams(
-    Object.entries(f).flatMap(([k, v]) => (v === undefined || v === "" ? [] : [[k, String(v)]])),
+    Object.entries(f).flatMap(([k, v]) => (v === undefined || v === "" || k === "hal" || k === "per" ? [] : [[k, String(v)]])),
   );
-  const keHalaman = (hal: number) => {
-    const q = new URLSearchParams(query);
-    q.set("hal", String(hal));
-    return `/pegawai?${q}`;
-  };
-  const jumlahHalaman = Math.max(1, Math.ceil(total / PER_HALAMAN));
 
   const pilihan = [
     { name: "jenis", label: "Jenis Unit", nilai: f.jenis, opsi: JENIS.map((j) => [j, LABEL_JENIS[j]]) },
@@ -40,7 +35,10 @@ export default async function DataPegawai({
       <TabelPegawai
         filter={
           // Formulir GET biasa: filter ada di URL, tanpa JavaScript tambahan.
-          <form key={query.toString()} action="/pegawai" className="kartu mb-4 grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-6">
+          <FormFilter action="/pegawai" className="kartu mb-4 grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-6">
+            <input type="hidden" name="sort" value={f.sort} />
+            <input type="hidden" name="arah" value={f.arah} />
+            <input type="hidden" name="per" value={f.per} />
             <Input name="q" aria-label="Cari nama atau NIK" placeholder="Cari nama atau NIK..." defaultValue={f.q} className={inputClass} />
             {pilihan.map((p) => (
               <select key={p.name} name={p.name} aria-label={p.label} defaultValue={p.nilai ?? ""} className={selectClass}>
@@ -52,42 +50,19 @@ export default async function DataPegawai({
                 ))}
               </select>
             ))}
-            <div className="flex gap-2">
-              <input type="hidden" name="sort" value={f.sort} />
-              <input type="hidden" name="arah" value={f.arah} />
-              <Button size="lg" className="h-11 sm:h-9">
-                Terapkan
-              </Button>
-              <Button asChild variant="outline" size="lg" className="h-11 sm:h-9">
-                <Link href="/pegawai">Reset</Link>
-              </Button>
-            </div>
-          </form>
+          </FormFilter>
         }
         rows={rows}
         total={total}
-        awalNomor={(f.hal - 1) * PER_HALAMAN}
+        awalNomor={(f.hal - 1) * f.per}
         unit={unit.map((u) => ({ value: u.id, label: u.nama }))}
+        jabatan={jabatan}
         sort={f.sort}
         arah={f.arah}
         query={query.toString()}
       />
 
-      <nav aria-label="Paginasi" className="mt-3 flex items-center justify-end gap-2">
-        {f.hal > 1 && (
-          <Button asChild variant="outline" size="lg">
-            <Link href={keHalaman(f.hal - 1)}>Sebelumnya</Link>
-          </Button>
-        )}
-        <span>
-          Halaman {f.hal} dari {jumlahHalaman}
-        </span>
-        {f.hal < jumlahHalaman && (
-          <Button asChild variant="outline" size="lg">
-            <Link href={keHalaman(f.hal + 1)}>Berikutnya</Link>
-          </Button>
-        )}
-      </nav>
+      <KendaliHalamanUrl basis="/pegawai" query={query.toString()} total={total} hal={f.hal} per={f.per} />
     </>
   );
 }

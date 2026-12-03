@@ -1,9 +1,9 @@
 // Rincian kompetensi per level, susunannya seperti lembar "NILAI KOMPETENSI". Murni, tanpa I/O.
 // Nilai akhirnya diambil dari mesin penilaian agar tidak pernah berbeda dengan menu Penilaian.
 import { hitungPenilaian, type ItemDiterima, type Konfigurasi } from "@/lib/scoring/engine";
+import { JENJANG } from "@/lib/scoring/jenjang";
 
 const LEVEL = { INTERNASIONAL: "Internasional", NASIONAL: "Nasional", REGIONAL: "Regional", LOKAL: "Lokal" };
-const JENJANG = { S3: "S-3", S2: "S-2", S1: "S-1", D4: "D-4", D3: "D-3", D2: "D-2", D1: "D-1", SMA: "SMA/sederajat" };
 const PERAN = {
   KETUA: "Ketua", WAKIL: "Wakil", SEKRETARIS: "Sekretaris",
   BENDAHARA: "Bendahara", KOORDINATOR: "Koordinator", ANGGOTA: "Anggota",
@@ -32,7 +32,7 @@ export function rincianKompetensi(item: ItemDiterima, cfg: Konfigurasi) {
   });
   return {
     pendidikan: {
-      baris: baris(JENJANG, s.pendidikan, item.pendidikan.map((p) => p.jenjang)),
+      baris: baris(JENJANG, s.pendidikan, h.jenjangPendidikan ? [h.jenjangPendidikan] : []),
       bobot: cfg.bobot.pendidikan,
       nilai: h.nPendidikan,
     },

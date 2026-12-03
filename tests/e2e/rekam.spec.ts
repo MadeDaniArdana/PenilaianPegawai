@@ -21,7 +21,7 @@ test("kirim, tolak, perbaiki, terima", async ({ page }) => {
   await form.getByLabel("Nama atau skema").fill("Pelayanan Prima");
   await form.getByLabel("Jenis pelatihan").fill("Pelayanan");
   await form.getByLabel("Level").selectOption("LOKAL");
-  await form.getByLabel("Tanggal mulai").fill("12/03/2026");
+  await form.getByLabel("Tanggal pelatihan").fill("2026-03-12");
 
   await form.getByRole("button", { name: "Kirim untuk Validasi" }).click();
   await expect(form.getByText("Bukti wajib dilampirkan sebelum dikirim untuk validasi.")).toBeVisible();
@@ -57,7 +57,7 @@ test("kirim, tolak, perbaiki, terima", async ({ page }) => {
   await page.getByRole("button", { name: /ditolak: Tanggal tidak sesuai/ }).click();
   await expect(page).toHaveURL(/rekam-jejak\?tab=pelatihan/);
   await page.getByRole("button", { name: "Perbaiki" }).click();
-  await page.getByRole("dialog").getByLabel("Tanggal mulai").fill("13/03/2026");
+  await page.getByRole("dialog").getByLabel("Tanggal pelatihan").fill("2026-03-13");
   await page.getByRole("dialog").getByRole("button", { name: "Kirim untuk Validasi" }).click();
   await expect(page.getByRole("cell", { name: "Menunggu" })).toBeVisible();
   await keluar(page);

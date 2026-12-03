@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { z } from "zod";
 import { inputClass, selectClass } from "@/components/field";
+import { FormFilter } from "@/components/form-filter";
+import { Paginasi } from "@/components/paginasi";
 import { TombolEkspor } from "@/components/tombol-ekspor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,9 +29,9 @@ export default async function RekamJejakPegawai({ searchParams }: { searchParams
         <TombolEkspor jenis="rekam-jejak" query={query} />
       </div>
       <p className="mb-2 text-muted-foreground">
-        Pendidikan, pelatihan, sertifikasi, prestasi, dan organisasi seluruh pegawai aktif. Hanya data Diterima.
+        Pendidikan, pelatihan, sertifikasi, prestasi, dan organisasi seluruh pegawai aktif. Hanya data Diverifikasi.
       </p>
-      <form key={query} action="/rekam-jejak-pegawai" className="kartu mb-4 grid gap-2 p-3 sm:grid-cols-[1fr_1fr_auto]">
+      <FormFilter action="/rekam-jejak-pegawai" className="kartu mb-4 grid gap-2 p-3 sm:grid-cols-[1fr_1fr_auto]">
         <Input name="q" aria-label="Cari nama" placeholder="Cari nama..." defaultValue={f.q} className={inputClass} />
         <select name="unit" aria-label="Unit Kerja" defaultValue={f.unit ?? ""} className={selectClass}>
           <option value="">Semua Unit Kerja</option>
@@ -39,17 +41,10 @@ export default async function RekamJejakPegawai({ searchParams }: { searchParams
             </option>
           ))}
         </select>
-        <div className="flex gap-2">
-          <Button size="lg" className="h-11 sm:h-9">
-            Terapkan
-          </Button>
-          <Button asChild variant="outline" size="lg" className="h-11 sm:h-9">
-            <Link href="/rekam-jejak-pegawai">Reset</Link>
-          </Button>
-        </div>
-      </form>
+      </FormFilter>
 
       {/* Digulir di dalam kartu, dengan judul kolom dan nama tetap terlihat. */}
+      <Paginasi>
       <div role="region" aria-label="Tabel rekam jejak" tabIndex={0} className="kartu max-h-[70vh] overflow-auto">
         <table className="border-separate border-spacing-0 text-sm">
           <thead className="sticky top-0 z-20 bg-sidebar text-white">
@@ -96,6 +91,7 @@ export default async function RekamJejakPegawai({ searchParams }: { searchParams
         </table>
         {!baris.length && <p className="p-6 text-center text-muted-foreground">Tidak ada pegawai yang cocok.</p>}
       </div>
+      </Paginasi>
     </>
   );
 }

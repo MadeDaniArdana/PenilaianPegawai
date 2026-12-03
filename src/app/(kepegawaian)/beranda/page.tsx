@@ -7,7 +7,7 @@ import { requireRole } from "@/lib/rbac";
 import { jumlahPegawaiAktif } from "@/modules/pegawai/queries";
 import { LABEL_PREDIKAT } from "@/modules/penilaian/label";
 import { bacaUrut, nilaiUrut, peringkat, teratasTerbawah, URUTAN, type Urut } from "@/modules/penilaian/peringkat";
-import { nilaiPeriode, periodeBerdata, pilihPeriode, type BarisNilai } from "@/modules/penilaian/queries";
+import { nilaiPeriode, pilihPeriode, type BarisNilai } from "@/modules/penilaian/queries";
 import { labelPeriodeAktif } from "@/modules/periode/queries";
 import { jumlahMenunggu, pegawaiBelumMengisi } from "@/modules/validasi/queries";
 
@@ -60,10 +60,10 @@ export default async function Beranda({ searchParams }: { searchParams: Promise<
   const sesi = await requireRole("KEPEGAWAIAN");
   const params = await searchParams;
   const urut = bacaUrut(params.urut);
-  const { periode, pilihan } = await pilihPeriode(params.periode ?? (await periodeBerdata()));
+  const { periode, pilihan } = await pilihPeriode(params.periode, true);
   const semua = periode ? await nilaiPeriode(periode) : [];
   const urutan = peringkat(semua, urut);
-  const { teratas, terbawah } = teratasTerbawah(urutan);
+  const { teratas, terbawah } = teratasTerbawah(urutan, 10);
   const dinilai = semua.filter((r) => r.adaKinerja);
   const unit = [...new Set(semua.map((r) => r.unitKerja))]
     .map((nama) => {
@@ -109,14 +109,15 @@ export default async function Beranda({ searchParams }: { searchParams: Promise<
             </select>
           </PilihPeriode>
           <p className="mb-3 text-muted-foreground">
-            {URUTAN[urut]} {periode.ditutup ? "saat periode ditutup" : "(sementara)"}: {urutan.length} dari {semua.length}{" "}
+            {URUTAN[urut]}{" "}
+            {periode.semester === "GANJIL_GENAP" ? "rata-rata Ganjil dan Genap" : periode.ditutup ? "saat periode ditutup" : "(sementara)"}: {urutan.length} dari {semua.length}{" "}
             pegawai diperingkat.
           </p>
           <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-            <Kartu judul="5 Teratas" ikon={<Trophy aria-hidden className="size-5 text-amber-500" />}>
+            <Kartu judul={`${teratas.length} Teratas`} ikon={<Trophy aria-hidden className="size-5 text-amber-500" />}>
               <Daftar rows={teratas} urut={urut} awal={1} langkah={1} />
             </Kartu>
-            <Kartu judul="5 Terbawah" ikon={<TrendingDown aria-hidden className="size-5 text-muted-foreground" />}>
+            <Kartu judul={`${terbawah.length} Terbawah`} ikon={<TrendingDown aria-hidden className="size-5 text-muted-foreground" />}>
               <Daftar rows={terbawah} urut={urut} awal={urutan.length} langkah={-1} />
             </Kartu>
             <Kartu judul="Sebaran predikat">
@@ -162,7 +163,7 @@ export default async function Beranda({ searchParams }: { searchParams: Promise<
                 </ul>
                 {unit.some((u) => u.nilai === 0) && (
                   <p className="mt-3 text-muted-foreground">
-                    {unit.filter((u) => u.nilai === 0).length} unit lain masih 0 karena belum ada data berstatus Diterima.
+                    {unit.filter((u) => u.nilai === 0).length} unit lain masih 0 karena belum ada data berstatus Diverifikasi.
                   </p>
                 )}
               </Kartu>

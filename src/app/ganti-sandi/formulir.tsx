@@ -6,10 +6,11 @@ import { Field, inputClass } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { gantiSandiAction, keluarAction } from "@/modules/akun/actions";
+import { MIN_SANDI } from "@/modules/akun/schema";
 
 const ISIAN = [
   { name: "lama", label: "Kata sandi saat ini", auto: "current-password" },
-  { name: "baru", label: "Kata sandi baru (minimal 10 karakter)", auto: "new-password" },
+  { name: "baru", label: `Kata sandi baru (minimal ${MIN_SANDI} karakter)`, auto: "new-password" },
   { name: "ulang", label: "Ulangi kata sandi baru", auto: "new-password" },
 ];
 
@@ -23,7 +24,7 @@ export function Formulir({ wajib }: { wajib: boolean }) {
       <form action={action} className="grid gap-4">
         {ISIAN.map((f) => (
           <Field key={f.name} id={f.name} label={f.label} error={state.errors?.[f.name]}>
-            <Input id={f.name} name={f.name} type="password" autoComplete={f.auto} required className={inputClass} />
+            <Input id={f.name} name={f.name} type="password" autoComplete={f.auto} minLength={f.name === "lama" ? undefined : MIN_SANDI} required className={inputClass} />
           </Field>
         ))}
         {state.pesan && (

@@ -1,17 +1,19 @@
-// Satu-satunya jalan mengunduh bukti: pemilik item atau Kepegawaian.
+// Satu-satunya jalan mengunduh bukti: pemilik item (pegawai atau satpam) atau Kepegawaian.
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { BISA_DIPRATINJAU } from "@/lib/batas-berkas";
 import { db } from "@/lib/db";
 import { requireRole } from "@/lib/rbac";
 import { bacaBerkas } from "@/lib/storage";
+import { berkasMilikSatpam } from "@/modules/satpam/queries";
 import { berkasMilik } from "@/modules/validasi/queries";
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const sesi = await requireRole("KEPEGAWAIAN", "PEGAWAI");
+  const sesi = await requireRole("KEPEGAWAIAN", "PEGAWAI", "SATPAM");
   const id = z.uuid().safeParse((await params).id);
   if (!id.success) notFound();
   if (sesi.peran === "PEGAWAI" && !(sesi.pegawaiId && (await berkasMilik(id.data, sesi.pegawaiId)))) notFound();
+  if (sesi.peran === "SATPAM" && !(sesi.satpamId && (await berkasMilikSatpam(id.data, sesi.satpamId)))) notFound();
   const berkas = await db.berkas.findUnique({ where: { id: id.data } });
   if (!berkas) notFound();
 

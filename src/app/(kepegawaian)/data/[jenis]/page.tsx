@@ -1,9 +1,7 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { inputClass, selectClass } from "@/components/field";
 import { DaftarRekam } from "@/components/rekam/daftar";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TombolEkspor } from "@/components/tombol-ekspor";
 import { requireRole } from "@/lib/rbac";
@@ -13,8 +11,10 @@ import { LABEL_SEMESTER } from "@/modules/periode/schema";
 import { LABEL_JENIS } from "@/modules/unit-kerja/schema";
 import { daftarUnit } from "@/modules/unit-kerja/service";
 import { cariJenis } from "@/modules/validasi/jenis";
-import { PER_HALAMAN_REKAM, pilihanPeserta, rekamSemua } from "@/modules/validasi/queries";
+import { pilihanPeserta, rekamSemua } from "@/modules/validasi/queries";
 import { kunci, LABEL_STATUS_VALIDASI } from "@/modules/validasi/tipe";
+import { FormFilter } from "@/components/form-filter";
+import { KendaliHalamanUrl } from "@/components/paginasi";
 
 export default async function DataRekam({
   params,
@@ -41,24 +41,19 @@ export default async function DataRekam({
       jenisPelatihan: z.string().trim().max(150).optional().catch(undefined),
       periode: z.uuid().optional().catch(undefined),
       hal: z.coerce.number().int().min(1).max(10_000).catch(1),
+      per: z.coerce.number().refine((v) => [10, 25, 50, 100].includes(v)).catch(25),
     })
     .parse(await searchParams);
 
   const periode = await daftarPeriode();
   const rentang = periode.find((x) => x.id === f.periode);
   const [{ rows, total }, unit, peserta] = await Promise.all([
-    rekamSemua(def.slug, { ...f, rentang }, f.hal),
+    rekamSemua(def.slug, { ...f, rentang }, f.hal, f.per),
     daftarUnit(),
     pilihanPeserta(),
   ]);
   const pelatihan = def.slug === "pelatihan";
-  const jumlahHalaman = Math.max(1, Math.ceil(total / PER_HALAMAN_REKAM));
-  const keHalaman = (hal: number) => {
-    const q = new URLSearchParams(
-      Object.entries({ ...f, hal }).flatMap(([k, v]) => (v ? [[k, String(v)]] : [])),
-    );
-    return `/data/${def.slug}?${q}`;
-  };
+  const sisaQuery = new URLSearchParams(Object.entries(f).flatMap(([k, v]) => (v && k !== "hal" && k !== "per" ? [[k, String(v)]] : []))).toString();
 
   const pilihan = [
     { name: "status", label: "Status", nilai: f.status, opsi: kunci(LABEL_STATUS_VALIDASI).map((s) => [s, LABEL_STATUS_VALIDASI[s]]) },
@@ -77,10 +72,11 @@ export default async function DataRekam({
     <>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-2xl font-semibold tracking-tight">Data {def.label}</h1>
-        <TombolEkspor jenis={def.slug as JenisLaporan} query={keHalaman(1).split("?")[1] ?? ""} />
+        <TombolEkspor jenis={def.slug as JenisLaporan} query={sisaQuery} />
       </div>
-      <p className="mb-2 text-muted-foreground">Ekspor memakai filter di bawah dan hanya memuat data Diterima.</p>
-      <form key={keHalaman(1)} action={`/data/${def.slug}`} className="kartu mb-4 grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-6">
+      <p className="mb-2 text-muted-foreground">Ekspor memakai filter di bawah dan hanya memuat data Diverifikasi.</p>
+      <FormFilter action={`/data/${def.slug}`} className="kartu mb-4 grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-6">
+        <input type="hidden" name="per" value={f.per} />
         <Input name="q" aria-label="Cari peserta atau nama" placeholder="Cari peserta atau nama..." defaultValue={f.q} className={inputClass} />
         {pilihan.map((p) => (
           <select key={p.name} name={p.name} aria-label={p.label} defaultValue={p.nilai ?? ""} className={selectClass}>
@@ -95,34 +91,12 @@ export default async function DataRekam({
         {pelatihan && (
           <Input name="jenisPelatihan" aria-label="Jenis pelatihan" placeholder="Jenis pelatihan..." defaultValue={f.jenisPelatihan} className={inputClass} />
         )}
-        <div className="flex gap-2">
-          <Button size="lg" className="h-11 sm:h-9">
-            Terapkan
-          </Button>
-          <Button asChild variant="outline" size="lg" className="h-11 sm:h-9">
-            <Link href={`/data/${def.slug}`}>Reset</Link>
-          </Button>
-        </div>
-      </form>
+      </FormFilter>
       <p className="mb-2 text-muted-foreground">{total} data ditemukan</p>
 
       <DaftarRekam key={def.slug} slug={def.slug} rows={rows} admin peserta={peserta} />
 
-      <nav aria-label="Paginasi" className="mt-3 flex items-center justify-end gap-2">
-        {f.hal > 1 && (
-          <Button asChild variant="outline" size="lg">
-            <Link href={keHalaman(f.hal - 1)}>Sebelumnya</Link>
-          </Button>
-        )}
-        <span>
-          Halaman {f.hal} dari {jumlahHalaman}
-        </span>
-        {f.hal < jumlahHalaman && (
-          <Button asChild variant="outline" size="lg">
-            <Link href={keHalaman(f.hal + 1)}>Berikutnya</Link>
-          </Button>
-        )}
-      </nav>
+      <KendaliHalamanUrl basis={`/data/${def.slug}`} query={sisaQuery} total={total} hal={f.hal} per={f.per} />
     </>
   );
 }

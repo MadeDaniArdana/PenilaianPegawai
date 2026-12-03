@@ -4,6 +4,28 @@ import { buatPdf } from "@/lib/export/pdf/kop";
 import { requireRole } from "@/lib/rbac";
 import { JENIS_LAPORAN, susunLaporan, type JenisLaporan } from "@/modules/laporan/service";
 
+/** Nama berkas = nama menu tempat tombol ekspor berada (pegawai melihat Pelatihan sebagai "Pelatihan dan Sertifikasi"). */
+const NAMA_MENU: Record<JenisLaporan, string> = {
+  pegawai: "Data Pegawai",
+  pelatihan: "Data Pelatihan",
+  pendidikan: "Pendidikan",
+  prestasi: "Prestasi",
+  organisasi: "Organisasi",
+  kinerja: "Kinerja",
+  penilaian: "Evaluasi",
+  kompetensi: "Nilai Kompetensi",
+  rekap: "Rekap Nilai",
+  "rekam-jejak": "Rekam Jejak Pegawai",
+  satpam: "Data Satpam",
+  "satpam-pendidikan": "Pendidikan Satpam",
+  "satpam-rekam-jejak": "Rekam Jejak Satpam",
+  "satpam-kinerja": "Kinerja Satpam",
+  "satpam-kedisiplinan": "Kedisiplinan Satpam",
+  "satpam-kompetensi": "Nilai Kompetensi Satpam",
+  "satpam-rekap": "Rekap Nilai Satpam",
+  "satpam-penilaian": "Evaluasi Satpam",
+};
+
 export async function GET(req: Request, { params }: { params: Promise<{ jenis: string }> }) {
   const sesi = await requireRole("KEPEGAWAIAN", "PEGAWAI");
   const { jenis } = await params;
@@ -19,11 +41,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ jenis: s
     sesi.peran === "PEGAWAI" ? sesi.pegawaiId! : undefined,
   );
   const isi = pdf ? await buatPdf(laporan) : await buatExcel(laporan);
+  const menu = sesi.peran === "PEGAWAI" ? "Pelatihan dan Sertifikasi" : NAMA_MENU[jenis as JenisLaporan];
+  const nama = `${menu}.${pdf ? "pdf" : "xlsx"}`;
 
   return new Response(new Uint8Array(isi), {
     headers: {
       "Content-Type": pdf ? "application/pdf" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="data-${jenis}.${pdf ? "pdf" : "xlsx"}"`,
+      // filename* (RFC 5987) untuk nama berspasi; filename biasa sebagai cadangan peramban lama.
+      "Content-Disposition": `attachment; filename="${nama}"; filename*=UTF-8''${encodeURIComponent(nama)}`,
       "Cache-Control": "private, no-store",
     },
   });

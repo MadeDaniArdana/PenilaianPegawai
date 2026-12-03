@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { db } from "@/lib/db";
 import { jabatanLengkap } from "@/lib/jabatan";
 import { formatTanggal, hariIni } from "@/lib/tanggal";
@@ -5,14 +6,17 @@ import { delegasi, type Item } from "./delegasi";
 import { DAFTAR_JENIS, defJenis } from "./jenis";
 import type { DefJenis } from "./tipe";
 
-const SERTAKAN = {
+const BERKAS = { select: { id: true, namaAsli: true, mime: true, ukuran: true } };
+const sertakan = (def: DefJenis) => ({
   pegawai: { select: { nama: true, jabatan: true, unitKerja: { select: { nama: true } } } },
-  berkas: { select: { id: true, namaAsli: true, mime: true, ukuran: true } },
-};
+  berkas: BERKAS,
+  ...(def.slug === "pendidikan" ? { berkasTranskrip: BERKAS } : {}),
+});
 
 type ItemLengkap = Item & {
   pegawai: { nama: string; jabatan: string; unitKerja: { nama: string } };
   berkas: { id: string; namaAsli: string; mime: string; ukuran: number } | null;
+  berkasTranskrip?: { id: string; namaAsli: string; mime: string; ukuran: number } | null;
 };
 
 /** Bentuk yang aman dikirim ke browser: nilai isian sebagai teks. */
@@ -36,6 +40,7 @@ function keBaris(def: DefJenis, item: ItemLengkap) {
     waktuAjukan: item.diajukanPada?.getTime() ?? 0,
     versi: item.updatedAt.toISOString(),
     berkas: item.berkas,
+    berkasTranskrip: item.berkasTranskrip ?? null,
     nilai,
   };
 }
@@ -43,7 +48,7 @@ function keBaris(def: DefJenis, item: ItemLengkap) {
 export type BarisRekam = ReturnType<typeof keBaris>;
 
 async function ambilBaris(def: DefJenis, arg: Record<string, unknown>) {
-  const items = (await delegasi(db, def).findMany({ include: SERTAKAN, ...arg })) as ItemLengkap[];
+  const items = (await delegasi(db, def).findMany({ include: sertakan(def), ...arg })) as ItemLengkap[];
   return items.map((i) => keBaris(def, i));
 }
 
@@ -97,7 +102,7 @@ export function whereRekam(def: DefJenis, f: FilterRekam) {
   };
 }
 
-export async function rekamSemua(slug: string, f: FilterRekam, hal: number) {
+export async function rekamSemua(slug: string, f: FilterRekam, hal: number, per = PER_HALAMAN_REKAM) {
   const def = defJenis(slug);
   const where = whereRekam(def, f);
   const [total, rows] = await Promise.all([
@@ -105,8 +110,8 @@ export async function rekamSemua(slug: string, f: FilterRekam, hal: number) {
     ambilBaris(def, {
       where,
       orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-      skip: (hal - 1) * PER_HALAMAN_REKAM,
-      take: PER_HALAMAN_REKAM,
+      skip: (hal - 1) * per,
+      take: per,
     }),
   ]);
   return { total, rows };
@@ -122,10 +127,11 @@ export async function antreanValidasi() {
   return semua.flat().sort((a, b) => b.waktuAjukan - a.waktuAjukan);
 }
 
-export async function jumlahMenunggu() {
+/** Dipakai header (layout) dan Beranda dalam render yang sama: `cache` membuatnya dihitung sekali. */
+export const jumlahMenunggu = cache(async () => {
   const n = await Promise.all(DAFTAR_JENIS.map((d) => delegasi(db, d).count({ where: MENUNGGU })));
   return n.reduce((a, b) => a + b, 0);
-}
+});
 
 export async function ringkasanRekam(pegawaiId: string) {
   return Promise.all(
@@ -160,5 +166,6 @@ export async function pilihanPeserta() {
 /** Pemilik berkas = pegawai yang itemnya merujuk berkas itu. */
 export async function berkasMilik(berkasId: string, pegawaiId: string) {
   const n = await Promise.all(DAFTAR_JENIS.map((d) => delegasi(db, d).count({ where: { berkasId, pegawaiId } })));
-  return n.some((x) => x > 0);
+  if (n.some((x) => x > 0)) return true;
+  return (await db.pendidikan.count({ where: { berkasTranskripId: berkasId, pegawaiId } })) > 0;
 }
